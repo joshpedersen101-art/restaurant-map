@@ -8,7 +8,7 @@ export function RatingBadge({ value, size = 'md', label }: { value: number | nul
   );
 }
 
-/** 1–10 slider in half-point steps. */
+/** 1–10 slider in quarter-point steps (7, 7.25, 7.5, 7.75…). */
 export function RatingSlider({ value, onChange, label = 'Overall rating' }: { value: number; onChange: (v: number) => void; label?: string }) {
   return (
     <div className="rating-slider">
@@ -16,7 +16,7 @@ export function RatingSlider({ value, onChange, label = 'Overall rating' }: { va
         <span className="label">{label}</span>
         <RatingBadge value={value} size="lg" />
       </div>
-      <input type="range" min={1} max={10} step={0.5} value={value} onChange={(e) => onChange(Number(e.target.value))} aria-label={label} />
+      <input type="range" min={1} max={10} step={0.25} value={value} onChange={(e) => onChange(Number(e.target.value))} aria-label={label} />
       <div className="rating-scale" aria-hidden>
         <span>1 · Never again</span>
         <span>10 · Perfect</span>

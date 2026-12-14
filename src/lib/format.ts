@@ -2,7 +2,8 @@ export type Units = 'mi' | 'km';
 
 export function formatRating(r: number | null | undefined): string {
   if (r == null) return '–';
-  return Number.isInteger(r) ? r.toFixed(0) : r.toFixed(1);
+  // 8 → "8", 7.5 → "7.5", 7.25 → "7.25"
+  return String(Math.round(Number(r) * 100) / 100);
 }
 
 /** Color bucket for a 1–10 rating. */
