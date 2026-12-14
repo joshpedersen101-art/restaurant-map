@@ -97,9 +97,7 @@ export function RestaurantDetail() {
               <RatingBadge value={mine} size="lg" label="Your rating" /><span>You <span className="edit-hint" aria-hidden>✎</span></span>
             </button>
             {partner && <div className="rating-cell"><RatingBadge value={hers} size="lg" label={`${partner.display_name}'s rating`} /><span>{partner.display_name}</span></div>}
-            <button className="rating-cell tappable" onClick={() => setRating((o) => !o)} aria-expanded={rating} aria-label="Change your rating">
-              <RatingBadge value={r.combinedRating} size="lg" label="Combined rating" /><span>Combined</span>
-            </button>
+            <div className="rating-cell"><RatingBadge value={r.combinedRating} size="lg" label="Combined rating" /><span>Combined</span></div>
           </div>
         )}
         {r.status === 'visited' && rating && <QuickRating r={r} onClose={() => setRating(false)} />}

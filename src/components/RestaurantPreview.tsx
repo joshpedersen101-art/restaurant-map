@@ -38,11 +38,7 @@ export function RestaurantPreview({ r }: { r: Restaurant }) {
             <div className="muted small">Last visit {formatDate(r.lastVisitDate) || '–'} · added by {nameOf(r.created_by)}</div>
           )}
         </div>
-        {r.status === 'visited' && (
-          <button className="rating-tap" onClick={() => setRating((o) => !o)} aria-expanded={rating} aria-label="Change your rating">
-            <RatingBadge value={r.combinedRating} size="lg" label="Combined rating" />
-          </button>
-        )}
+        {r.status === 'visited' && <RatingBadge value={r.combinedRating} size="lg" label="Combined rating" />}
       </div>
       {r.status === 'visited' && (myRating != null || herRating != null) && (
         <div className="preview-ratings">
