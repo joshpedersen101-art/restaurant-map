@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useAppData } from '../hooks/useAppData';
 import { fixGrammar, type GrammarChange } from '../lib/grammar';
+import { formatRating } from '../lib/format';
 import type { RatingDrafts, RatingInput } from '../lib/api';
 import { RatingSlider, SubRating } from './Rating';
 
@@ -88,7 +89,7 @@ function RatingBlock({ value, onChange, label, isMe, onRemove, keepWords }: {
   const [showSub, setShowSub] = useState(hasSub);
 
   return (
-    <div className="rating-block">
+    <div className={`rating-block ${isMe ? 'mine' : ''}`}>
       <div className="rating-block-head">
         <b>{label}</b>
         <button type="button" className="link-btn small" onClick={onRemove}>Remove</button>
@@ -116,7 +117,13 @@ function RatingBlock({ value, onChange, label, isMe, onRemove, keepWords }: {
 }
 
 /** A rating for each person on the map: yours open by default, everyone else's one tap away. */
-export function RatingsEditor({ value, onChange, keepWords = [] }: { value: RatingDrafts; onChange: (v: RatingDrafts) => void; keepWords?: string[] }) {
+export function RatingsEditor({ value, onChange, keepWords = [], alreadyRated = {} }: {
+  value: RatingDrafts;
+  onChange: (v: RatingDrafts) => void;
+  keepWords?: string[];
+  /** People who already rated the visit this will be added to (shown, not editable here). */
+  alreadyRated?: Record<string, number>;
+}) {
   const { members, userId, nameOf } = useAppData();
   const people = [...members].sort((a, b) => (a.id === userId ? -1 : b.id === userId ? 1 : 0));
   const set = (uid: string, d: RatingInput | null) => onChange({ ...value, [uid]: d });
@@ -127,6 +134,9 @@ export function RatingsEditor({ value, onChange, keepWords = [] }: { value: Rati
         const isMe = p.id === userId;
         const name = isMe ? 'Your' : `${nameOf(p.id)}'s`;
         const d = value[p.id];
+        if (!d && p.id in alreadyRated) {
+          return <div key={p.id} className="already-rated">✓ {isMe ? 'You' : nameOf(p.id)} already rated it {formatRating(alreadyRated[p.id])}</div>;
+        }
         return d ? (
           <RatingBlock key={p.id} value={d} onChange={(v) => set(p.id, v)} label={`${name} rating`} isMe={isMe} onRemove={() => set(p.id, null)} keepWords={keepWords} />
         ) : (

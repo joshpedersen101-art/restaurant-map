@@ -1,16 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Header } from '../components/Header';
+import { defaultRating } from '../components/RatingFields';
 import { emptyVisit, VisitFields, visitSnapshot, type VisitState } from '../components/VisitFields';
 import { useAppData, useRestaurant } from '../hooks/useAppData';
 import * as api from '../lib/api';
+import { formatDate } from '../lib/format';
 import { UnsavedChangesPrompt } from '../components/UnsavedChangesPrompt';
+import type { Visit } from '../types';
 
-/** Add a visit (one meal out, with everyone's ratings) or edit one. Anyone on the map can edit any visit. */
+/**
+ * Add a visit (one meal out, with everyone's ratings) or edit one. Anyone on the map can edit any visit.
+ * ?join=1 opens an existing visit with your rating started, so you can add yours to a meal someone else logged.
+ */
 export function VisitForm() {
   const { id, visitId } = useParams();
+  const [params] = useSearchParams();
+  const joining = params.get('join') === '1';
   const r = useRestaurant(id);
-  const { map, refresh, userId } = useAppData();
+  const { map, refresh, userId, nameOf } = useAppData();
   const navigate = useNavigate();
   const [state, setState] = useState<VisitState>(() => emptyVisit(userId));
   const [loaded, setLoaded] = useState(!visitId);
@@ -19,6 +27,7 @@ export function VisitForm() {
   const existing = r?.visits.find((v) => v.id === visitId);
   const [baseline, setBaseline] = useState<string | null>(() => (visitId ? null : visitSnapshot(emptyVisit(userId))));
   const leaving = useRef(false);
+  const original = useRef<VisitState | null>(null); // what the visit looked like when you opened it
   const dirty = baseline != null && !leaving.current && visitSnapshot(state) !== baseline;
 
   useEffect(() => {
@@ -34,21 +43,48 @@ export function VisitForm() {
         dishes: existing.dishes.map(({ name, rating, would_order_again }) => ({ name, rating, would_order_again })),
         files: [],
       };
-      setState(loadedState);
       setBaseline(visitSnapshot(loadedState));
+      original.current = { ...loadedState, ratings: { ...loadedState.ratings } };
+      // Joining: start your rating right away.
+      if (joining && userId && !ratings[userId]) loadedState.ratings = { ...ratings, [userId]: defaultRating() };
+      setState(loadedState);
       setLoaded(true);
     }
-  }, [existing, loaded]);
+  }, [existing, loaded, joining, userId]);
+
+  // Joining: jump to your rating.
+  useEffect(() => {
+    if (loaded && joining) setTimeout(() => document.querySelector('.rating-block.mine')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+  }, [loaded, joining]);
 
   if (!r || !map) return <div className="page"><Header title="Visit" /><div className="content muted">Loading…</div></div>;
   if (visitId && !existing && loaded) return <div className="page"><Header title="Visit" /><div className="content">This visit was deleted.</div></div>;
+
+  const whoWasThere = (v: Visit) => {
+    const names = [...new Set((v.ratings.length ? v.ratings.map((x) => x.user_id) : [v.user_id]).filter((u) => u !== userId))].map((u) => nameOf(u));
+    return names.length ? names.join(' & ') : 'You';
+  };
+  // New visit on a date that already has one → it's the same meal, so add to that visit instead of making a second.
+  const sameDay = !visitId ? r.visits.find((v) => v.visit_date === state.visit_date) ?? null : null;
+  // A recent visit you haven't rated yet (someone else logged it) → offer its date in one tap.
+  const unrated = !visitId && userId ? r.visits.find((v) => !v.ratings.some((x) => x.user_id === userId)) ?? null : null;
+  const alreadyRatedSameDay = !!(sameDay && userId && sameDay.ratings.some((x) => x.user_id === userId) && state.ratings[userId]);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setError(null);
     try {
-      const vid = await api.saveVisit(r.id, state.visit_date, state.ratings, state.dishes, visitId);
+      let vid: string;
+      if (sameDay) {
+        await api.joinVisit(r.id, sameDay.id, sameDay.visit_date, state.ratings, state.dishes);
+        vid = sameDay.id;
+      } else if (visitId && original.current) {
+        await api.updateVisitChanges(r.id, visitId, original.current, state);
+        vid = visitId;
+      } else {
+        vid = await api.saveVisit(r.id, state.visit_date, state.ratings, state.dishes, visitId);
+      }
       if (state.files.length) await api.uploadPhotos(map.id, r.id, vid, state.files);
       if (r.status === 'want_to_try') await api.updateRestaurant(r.id, { status: 'visited' });
       await refresh();
@@ -68,16 +104,42 @@ export function VisitForm() {
     navigate(`/restaurant/${r.id}`, { replace: true });
   };
 
+  const title = joining && existing ? `Visit · ${formatDate(existing.visit_date)}` : visitId ? 'Edit visit' : `Visit · ${r.name}`;
+
   return (
     <div className="page">
-      <Header title={visitId ? 'Edit visit' : `Visit · ${r.name}`} />
+      <Header title={title} />
       <UnsavedChangesPrompt when={dirty} what="visit" />
       <form className="content form" onSubmit={save}>
-        {loaded && <VisitFields value={state} onChange={setState} restaurantName={r.name} />}
+        {joining && existing && (
+          <div className="join-banner">
+            👋 Adding your rating to {whoWasThere(existing)}’s visit on <b>{formatDate(existing.visit_date)}</b>.
+          </div>
+        )}
+        {unrated && !sameDay && (
+          <div className="join-banner">
+            <div>📅 Were you at {whoWasThere(unrated)}’s visit on <b>{formatDate(unrated.visit_date)}</b>?</div>
+            <button type="button" className="btn small" onClick={() => setState({ ...state, visit_date: unrated.visit_date })}>Use that date</button>
+          </div>
+        )}
+        {sameDay && (
+          <div className="join-banner same">
+            🤝 {sameDay.ratings.length || sameDay.user_id !== userId ? `${whoWasThere(sameDay)} already logged this visit.` : 'There’s already a visit on this date.'}{' '}
+            {alreadyRatedSameDay ? 'Saving will replace your rating on it.' : 'Your rating will be added to it, not saved as a second visit.'}
+          </div>
+        )}
+        {loaded && (
+          <VisitFields
+            value={state}
+            onChange={setState}
+            restaurantName={r.name}
+            alreadyRated={sameDay ? Object.fromEntries(sameDay.ratings.map((x) => [x.user_id, x.overall_rating])) : undefined}
+          />
+        )}
         {error && <p className="error">{error}</p>}
         <div className="form-actions">
-          <button className="btn block" disabled={saving}>{saving ? 'Saving…' : 'Save visit'}</button>
-          {visitId && <button type="button" className="btn danger block" onClick={remove}>Delete visit</button>}
+          <button className="btn block" disabled={saving}>{saving ? 'Saving…' : sameDay ? 'Add to that visit' : 'Save visit'}</button>
+          {visitId && !joining && <button type="button" className="btn danger block" onClick={remove}>Delete visit</button>}
         </div>
       </form>
     </div>

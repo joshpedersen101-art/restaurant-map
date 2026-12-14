@@ -415,3 +415,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .rating-only .person-rating { border-top: none; padding-top: 4px; }
 .price-hint { margin: -6px 0 0; text-align: right; }
 .place-notes { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin: 10px 0; white-space: pre-wrap; line-height: 1.45; }
+
+/* Joining someone else's visit */
+.join-banner { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; background: var(--accent-soft); border-radius: var(--radius); padding: 12px 14px; line-height: 1.4; }
+.join-banner.same { border: 1px solid var(--accent); }
+.join-btn { margin-top: 8px; }
+.already-rated { padding: 12px 14px; border-radius: var(--radius); background: var(--surface-2); color: var(--muted); font-weight: 600; }

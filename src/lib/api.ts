@@ -139,6 +139,43 @@ export async function saveVisit(restaurantId: string, visitDate: string, ratings
   return id!;
 }
 
+/**
+ * Add to a visit someone already logged (same meal): your rating replaces only yours,
+ * everyone else's ratings and dishes are kept, and new dishes are added.
+ */
+export async function joinVisit(restaurantId: string, visitId: string, visitDate: string, ratings: RatingDrafts, dishes: DishInput[]) {
+  const keep = Object.entries(ratings).filter(([, d]) => d) as [string, RatingInput][];
+  if (keep.length) {
+    check(await supabase.from('ratings').upsert(
+      keep.map(([uid, d]) => ({ ...cleanRating(d), restaurant_id: restaurantId, visit_id: visitId, user_id: uid, rated_on: visitDate })),
+      { onConflict: 'visit_id,user_id' },
+    ));
+  }
+  const clean = dishes.filter((d) => d.name.trim());
+  if (clean.length) check(await supabase.from('dishes').insert(clean.map((d) => ({ ...d, name: d.name.trim(), visit_id: visitId }))));
+}
+
+/**
+ * Save only what changed on an existing visit, so two phones editing the same visit
+ * don't overwrite each other's ratings.
+ */
+export async function updateVisitChanges(restaurantId: string, visitId: string, before: { visit_date: string; ratings: RatingDrafts; dishes: DishInput[] },
+  after: { visit_date: string; ratings: RatingDrafts; dishes: DishInput[] }) {
+  if (after.visit_date !== before.visit_date) check(await supabase.from('visits').update({ visit_date: after.visit_date }).eq('id', visitId));
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  const changed: RatingDrafts = {};
+  const removed: string[] = [];
+  for (const uid of new Set([...Object.keys(before.ratings), ...Object.keys(after.ratings)])) {
+    const b = before.ratings[uid] ?? null, a = after.ratings[uid] ?? null;
+    if (!a && b) removed.push(uid);
+    else if (a && !same(a, b)) changed[uid] = a;
+  }
+  if (removed.length) check(await supabase.from('ratings').delete().eq('visit_id', visitId).in('user_id', removed));
+  const dishesChanged = !same(before.dishes, after.dishes);
+  if (dishesChanged) check(await supabase.from('dishes').delete().eq('visit_id', visitId));
+  await joinVisit(restaurantId, visitId, after.visit_date, changed, dishesChanged ? after.dishes : []);
+}
+
 /** Ratings that don't count as a visit. */
 export async function addRatings(restaurantId: string, ratings: RatingDrafts) {
   const rows = Object.entries(ratings).filter(([, d]) => d).map(([uid, d]) => ({ ...cleanRating(d!), restaurant_id: restaurantId, user_id: uid }));

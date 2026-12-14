@@ -195,6 +195,8 @@ function PersonRating({ x }: { x: Rating }) {
 }
 
 function VisitCard({ v, restaurantId, photos }: { v: Visit; restaurantId: string; photos: Photo[] }) {
+  const { userId } = useAppData();
+  const iRated = v.ratings.some((x) => x.user_id === userId);
   return (
     <li className="card visit">
       <div className="visit-head">
@@ -203,8 +205,10 @@ function VisitCard({ v, restaurantId, photos }: { v: Visit; restaurantId: string
         </div>
         <Link className="link-btn" to={`/restaurant/${restaurantId}/visit/${v.id}`}>Edit</Link>
       </div>
-      {v.ratings.length === 0 && <p className="muted small">No ratings on this visit yet. Tap Edit to add them.</p>}
       {v.ratings.map((x) => <PersonRating key={x.id} x={x} />)}
+      {!iRated && (
+        <Link className="btn secondary block join-btn" to={`/restaurant/${restaurantId}/visit/${v.id}?join=1`}>➕ Add your rating & notes</Link>
+      )}
       {v.dishes.length > 0 && (
         <ul className="dishes">
           {v.dishes.map((d) => (
