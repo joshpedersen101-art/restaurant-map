@@ -1,0 +1,55 @@
+export type Units = 'mi' | 'km';
+
+export function formatRating(r: number | null | undefined): string {
+  if (r == null) return '–';
+  return Number.isInteger(r) ? r.toFixed(0) : r.toFixed(1);
+}
+
+/** Color bucket for a 1–10 rating. */
+export function ratingTone(r: number | null | undefined): 'low' | 'mid' | 'high' | 'none' {
+  if (r == null) return 'none';
+  if (r < 5) return 'low';
+  if (r < 7.5) return 'mid';
+  return 'high';
+}
+
+export const PRICE_LABELS = ['Free', '$', '$$', '$$$', '$$$$'];
+export const formatPrice = (p: number | null | undefined) => (p == null ? '' : PRICE_LABELS[p] ?? '');
+
+export function formatDate(d: string | null | undefined): string {
+  if (!d) return '';
+  // Dates are stored as YYYY-MM-DD; parse as a local date so it doesn't shift a day.
+  const [y, m, day] = d.slice(0, 10).split('-').map(Number);
+  return new Date(y, m - 1, day).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+export function todayISO(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+/** Distance between two points in km (haversine). */
+export function distanceKm(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
+  const R = 6371;
+  const toRad = (x: number) => (x * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLng = toRad(b.lng - a.lng);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+}
+
+export function formatDistance(km: number, units: Units): string {
+  const v = units === 'mi' ? km * 0.621371 : km;
+  const label = units === 'mi' ? 'mi' : 'km';
+  if (v < 0.1) return units === 'mi' ? `${Math.round(km * 3280.84)} ft` : `${Math.round(km * 1000)} m`;
+  return `${v < 10 ? v.toFixed(1) : Math.round(v)} ${label}`;
+}
+
+export function directionsUrl(r: { lat: number; lng: number; name: string; google_place_id: string | null }, app: 'google' | 'apple') {
+  if (app === 'apple') return `https://maps.apple.com/?daddr=${r.lat},${r.lng}&q=${encodeURIComponent(r.name)}`;
+  const base = `https://www.google.com/maps/dir/?api=1&destination=${r.lat},${r.lng}`;
+  return r.google_place_id ? `${base}&destination_place_id=${encodeURIComponent(r.google_place_id)}` : base;
+}
+
+export const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);

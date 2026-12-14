@@ -1,0 +1,179 @@
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useMapsLibrary } from '@vis.gl/react-google-maps';
+import { Header } from '../components/Header';
+import { VisitFields, type VisitState } from '../components/VisitFields';
+import { useAppData, useRestaurant } from '../hooks/useAppData';
+import * as api from '../lib/api';
+import { CUISINES } from '../lib/config';
+import { PRICE_LABELS, todayISO } from '../lib/format';
+import { reverseGeocode } from '../lib/places';
+import type { RestaurantDraft, Status } from '../types';
+
+export const emptyVisit = (): VisitState => ({
+  visit: { visit_date: todayISO(), overall_rating: 7, food_rating: null, service_rating: null, atmosphere_rating: null, value_rating: null, notes: '' },
+  dishes: [],
+  files: [],
+});
+
+/** Add a new restaurant (with your first visit) or edit an existing one's details. */
+export function RestaurantForm() {
+  const { id } = useParams();
+  const editing = useRestaurant(id);
+  const isEdit = !!id;
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { map, refresh } = useAppData();
+  const geocoding = useMapsLibrary('geocoding');
+  const state = (location.state ?? {}) as { draft?: RestaurantDraft; reverse?: boolean };
+
+  const [draft, setDraft] = useState<RestaurantDraft>(() => state.draft ?? {});
+  const [status, setStatus] = useState<Status>('visited');
+  const [visitState, setVisitState] = useState<VisitState>(emptyVisit);
+  const [tagText, setTagText] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(!isEdit);
+
+  // Editing: fill the form once the restaurant has loaded.
+  useEffect(() => {
+    if (isEdit && editing && !loaded) {
+      const { visits: _v, photos: _p, ratingByUser: _r, combinedRating: _c, averageRating: _a, lastVisitDate: _l, id: _id, map_id: _m, created_by: _cb, created_at: _ca, updated_at: _ua, ...rest } = editing;
+      setDraft(rest);
+      setStatus(editing.status);
+      setTagText(editing.tags.join(', '));
+      setLoaded(true);
+    }
+  }, [isEdit, editing, loaded]);
+
+  // Dropped pin: look up the address so rankings by city/country still work.
+  useEffect(() => {
+    if (!state.reverse || !geocoding || draft.lat == null || draft.lng == null) return;
+    reverseGeocode(geocoding, draft.lat, draft.lng).then((g) => setDraft((d) => ({ ...g, ...d, address: d.address ?? g.address })));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [geocoding]);
+
+  if (!map) return null;
+  if (!isEdit && (draft.lat == null || draft.lng == null)) {
+    return (
+      <div className="page">
+        <Header title="Add restaurant" />
+        <div className="content"><p>Pick a place from the map first.</p><button className="btn" onClick={() => navigate('/')}>Go to map</button></div>
+      </div>
+    );
+  }
+  if (isEdit && !loaded) return <div className="page"><Header title="Edit" /><div className="content muted">Loading…</div></div>;
+
+  const set = (patch: RestaurantDraft) => setDraft({ ...draft, ...patch });
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!draft.name?.trim()) return setError('Please give it a name.');
+    setSaving(true);
+    setError(null);
+    const payload: RestaurantDraft = {
+      ...draft,
+      name: draft.name.trim(),
+      cuisine: draft.cuisine?.trim() || null,
+      tags: tagText.split(',').map((t) => t.trim()).filter(Boolean),
+      status,
+    };
+    try {
+      if (isEdit && id) {
+        await api.updateRestaurant(id, payload);
+        await refresh();
+        navigate(`/restaurant/${id}`, { replace: true });
+      } else {
+        if (payload.google_place_id) {
+          const existing = await api.findByPlaceId(map.id, payload.google_place_id);
+          if (existing) {
+            navigate(`/restaurant/${existing}`, { replace: true });
+            return;
+          }
+        }
+        const row = await api.createRestaurant(map.id, payload);
+        if (status === 'visited') {
+          const visitId = await api.saveVisit(row.id, visitState.visit, visitState.dishes);
+          if (visitState.files.length) await api.uploadPhotos(map.id, row.id, visitId, visitState.files);
+        }
+        await refresh();
+        navigate(`/restaurant/${row.id}`, { replace: true });
+      }
+    } catch (err) {
+      setError((err as Error).message);
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="page">
+      <Header title={isEdit ? 'Edit restaurant' : 'Add restaurant'} />
+      <form className="content form" onSubmit={save}>
+        <div className="segmented" role="radiogroup" aria-label="Status">
+          <button type="button" role="radio" aria-checked={status === 'visited'} className={status === 'visited' ? 'on' : ''} onClick={() => setStatus('visited')}>🍽️ Been here</button>
+          <button type="button" role="radio" aria-checked={status === 'want_to_try'} className={status === 'want_to_try' ? 'on' : ''} onClick={() => setStatus('want_to_try')}>🔖 Want to try</button>
+        </div>
+
+        <label className="field">
+          <span>Name *</span>
+          <input value={draft.name ?? ''} onChange={(e) => set({ name: e.target.value })} placeholder="Restaurant name" required />
+        </label>
+        <label className="field">
+          <span>Address</span>
+          <input value={draft.address ?? ''} onChange={(e) => set({ address: e.target.value })} placeholder="Address" />
+        </label>
+        <div className="row gap">
+          <label className="field grow">
+            <span>City</span>
+            <input value={draft.city ?? ''} onChange={(e) => set({ city: e.target.value })} />
+          </label>
+          <label className="field grow">
+            <span>State / region</span>
+            <input value={draft.region ?? ''} onChange={(e) => set({ region: e.target.value })} />
+          </label>
+        </div>
+        <label className="field">
+          <span>Country</span>
+          <input value={draft.country ?? ''} onChange={(e) => set({ country: e.target.value })} />
+        </label>
+
+        <div className="row gap">
+          <label className="field grow">
+            <span>Cuisine</span>
+            <input list="cuisines" value={draft.cuisine ?? ''} onChange={(e) => set({ cuisine: e.target.value })} placeholder="e.g. Mexican" />
+            <datalist id="cuisines">{CUISINES.map((c) => <option key={c} value={c} />)}</datalist>
+          </label>
+          <label className="field">
+            <span>Price</span>
+            <select value={draft.price_level ?? ''} onChange={(e) => set({ price_level: e.target.value === '' ? null : Number(e.target.value) })}>
+              <option value="">–</option>
+              {PRICE_LABELS.map((p, i) => <option key={p} value={i}>{p}</option>)}
+            </select>
+          </label>
+        </div>
+
+        <label className="field">
+          <span>Tags <span className="muted small">(separate with commas)</span></span>
+          <input value={tagText} onChange={(e) => setTagText(e.target.value)} placeholder="date night, spicy, kid friendly" />
+        </label>
+
+        <label className="toggle">
+          <input type="checkbox" checked={!!draft.is_favorite} onChange={(e) => set({ is_favorite: e.target.checked })} />
+          <span>❤️ Favorite</span>
+        </label>
+
+        {!isEdit && status === 'visited' && (
+          <>
+            <h2 className="section-title">Your visit</h2>
+            <VisitFields value={visitState} onChange={setVisitState} />
+          </>
+        )}
+
+        {error && <p className="error">{error}</p>}
+        <div className="form-actions">
+          <button className="btn block" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+        </div>
+      </form>
+    </div>
+  );
+}

@@ -1,0 +1,139 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Header } from '../components/Header';
+import { FilterBar } from '../components/FilterBar';
+import { PhotoImg } from '../components/PhotoImg';
+import { RatingBadge } from '../components/Rating';
+import { useAppData } from '../hooks/useAppData';
+import { useFilters } from '../hooks/useFilters';
+import { useGeolocation } from '../hooks/useGeolocation';
+import { useSettings } from '../hooks/useSettings';
+import { applyFilters } from '../lib/filters';
+import { cuisineEmoji } from '../lib/cuisine';
+import { distanceKm, formatDate, formatDistance, formatPrice } from '../lib/format';
+import type { Restaurant } from '../types';
+
+type Sort = 'rating' | 'recent' | 'visits' | 'distance' | 'name';
+type Scope = 'all' | 'city' | 'region' | 'country' | 'cuisine';
+type Who = 'combined' | 'me' | 'partner';
+
+export function ListPage() {
+  const { restaurants, userId, partner } = useAppData();
+  const { filters } = useFilters();
+  const { position } = useGeolocation();
+  const { units } = useSettings();
+  const [mode, setMode] = useState<'rankings' | 'all'>('rankings');
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<Sort>('rating');
+  const [scope, setScope] = useState<Scope>('all');
+  const [scopeValue, setScopeValue] = useState('');
+  const [who, setWho] = useState<Who>('combined');
+
+  const scoreOf = (r: Restaurant): number | null =>
+    who === 'combined' ? r.combinedRating : who === 'me' ? (userId ? r.ratingByUser[userId] ?? null : null) : partner ? r.ratingByUser[partner.id] ?? null : null;
+
+  const scopeOptions = useMemo(() => {
+    if (scope === 'all') return [];
+    return [...new Set(restaurants.map((r) => r[scope]).filter(Boolean) as string[])].sort();
+  }, [restaurants, scope]);
+
+  const list = useMemo(() => {
+    let xs = applyFilters(restaurants, filters, userId);
+    const q = query.trim().toLowerCase();
+    if (q) xs = xs.filter((r) => [r.name, r.city, r.cuisine, r.address, ...r.tags, ...r.visits.map((v) => v.notes ?? '')].some((s) => s?.toLowerCase().includes(q)));
+    if (mode === 'rankings') {
+      xs = xs.filter((r) => r.status === 'visited' && scoreOf(r) != null);
+      if (scope !== 'all' && scopeValue) xs = xs.filter((r) => (r[scope] ?? '') === scopeValue);
+      return [...xs].sort((a, b) => (scoreOf(b) ?? 0) - (scoreOf(a) ?? 0) || a.name.localeCompare(b.name));
+    }
+    const cmp: Record<Sort, (a: Restaurant, b: Restaurant) => number> = {
+      rating: (a, b) => (b.combinedRating ?? -1) - (a.combinedRating ?? -1),
+      recent: (a, b) => (b.lastVisitDate ?? b.created_at).localeCompare(a.lastVisitDate ?? a.created_at),
+      visits: (a, b) => b.visits.length - a.visits.length,
+      distance: (a, b) => (position ? distanceKm(position, a) - distanceKm(position, b) : 0),
+      name: (a, b) => a.name.localeCompare(b.name),
+    };
+    return [...xs].sort(cmp[sort]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restaurants, filters, userId, query, mode, sort, scope, scopeValue, who, position, partner]);
+
+  const title = mode === 'rankings'
+    ? `${who === 'combined' ? 'Our' : who === 'me' ? 'My' : `${partner?.display_name ?? 'Partner'}'s`} top ${filters.cuisine || (scope === 'cuisine' && scopeValue) || 'spots'}${scope !== 'all' && scope !== 'cuisine' && scopeValue ? ` in ${scopeValue}` : ''}`
+    : `${list.length} place${list.length === 1 ? '' : 's'}`;
+
+  return (
+    <div className="page with-tabs">
+      <Header title="Rankings" back={false} />
+      <div className="content">
+        <div className="segmented">
+          <button className={mode === 'rankings' ? 'on' : ''} onClick={() => setMode('rankings')}>🏆 Top rankings</button>
+          <button className={mode === 'all' ? 'on' : ''} onClick={() => setMode('all')}>📋 All places</button>
+        </div>
+        <div className="search-box inline">
+          <span aria-hidden>🔍</span>
+          <input type="search" placeholder="Search our places, notes, tags…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search saved places" />
+        </div>
+        <FilterBar />
+
+        {mode === 'rankings' ? (
+          <div className="row gap wrap controls">
+            <select value={who} onChange={(e) => setWho(e.target.value as Who)} aria-label="Whose ranking">
+              <option value="combined">Combined</option>
+              <option value="me">Mine</option>
+              {partner && <option value="partner">{partner.display_name}'s</option>}
+            </select>
+            <select value={scope} onChange={(e) => { setScope(e.target.value as Scope); setScopeValue(''); }} aria-label="Rank within">
+              <option value="all">Everywhere</option>
+              <option value="city">By city</option>
+              <option value="region">By state / region</option>
+              <option value="country">By country</option>
+              <option value="cuisine">By cuisine</option>
+            </select>
+            {scope !== 'all' && (
+              <select value={scopeValue} onChange={(e) => setScopeValue(e.target.value)} aria-label="Choose">
+                <option value="">Choose…</option>
+                {scopeOptions.map((o) => <option key={o}>{o}</option>)}
+              </select>
+            )}
+          </div>
+        ) : (
+          <div className="row gap controls">
+            <label className="muted small" htmlFor="sort">Sort</label>
+            <select id="sort" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+              <option value="rating">Highest rated</option>
+              <option value="recent">Most recent</option>
+              <option value="visits">Most visited</option>
+              <option value="distance" disabled={!position}>Closest to me</option>
+              <option value="name">A–Z</option>
+            </select>
+          </div>
+        )}
+
+        <h2 className="section-title">{title}</h2>
+        {list.length === 0 && (
+          <p className="muted">{restaurants.length === 0 ? 'No restaurants yet. Add your first one from the map!' : 'Nothing matches. Try different filters.'}</p>
+        )}
+        <ol className="list">
+          {list.map((r, i) => (
+            <li key={r.id}>
+              <Link to={`/restaurant/${r.id}`} className="list-item">
+                {mode === 'rankings' && <span className={`rank rank-${i + 1}`}>#{i + 1}</span>}
+                {r.photos[0] ? <PhotoImg photo={r.photos[0]} className="list-thumb" /> : <span className="list-thumb emoji" aria-hidden>{cuisineEmoji(r.cuisine)}</span>}
+                <div className="list-main">
+                  <div className="list-title">{r.is_favorite && '❤️ '}{r.name}</div>
+                  <div className="muted small">
+                    {[r.cuisine, formatPrice(r.price_level), r.city, position && sort === 'distance' && formatDistance(distanceKm(position, r), units)].filter(Boolean).join(' · ')}
+                  </div>
+                  <div className="muted small">
+                    {r.status === 'want_to_try' ? '🔖 Want to try' : `${r.visits.length} visit${r.visits.length === 1 ? '' : 's'} · last ${formatDate(r.lastVisitDate)}`}
+                  </div>
+                </div>
+                {r.status === 'visited' && <RatingBadge value={mode === 'rankings' ? scoreOf(r) : r.combinedRating} />}
+              </Link>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  );
+}
