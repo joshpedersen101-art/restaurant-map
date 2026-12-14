@@ -2,8 +2,8 @@ export type Units = 'mi' | 'km';
 
 export function formatRating(r: number | null | undefined): string {
   if (r == null) return '–';
-  // 8 → "8", 7.5 → "7.5", 7.25 → "7.25"
-  return String(Math.round(Number(r) * 100) / 100);
+  // 8 → "8", 7.5 → "7.5", 7.25 → "7.25", combined 7.875 → "7.875" (longer averages stop at 3 decimals)
+  return String(Math.round(Number(r) * 1000) / 1000);
 }
 
 /** Color bucket for a 1–10 rating. */
