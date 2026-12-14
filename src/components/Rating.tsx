@@ -25,26 +25,30 @@ export function RatingSlider({ value, onChange, label = 'Overall rating' }: { va
   );
 }
 
-/** Optional 1–5 sub-rating (tap the same dot again to clear). */
-export function SubRating({ label, value, onChange }: { label: string; value: number | null; onChange: (v: number | null) => void }) {
+/** One star, filled 0, half or all the way. */
+function Star({ fill }: { fill: number }) {
   return (
-    <div className="sub-rating">
-      <span>{label}</span>
-      <div role="radiogroup" aria-label={label}>
-        {[1, 2, 3, 4, 5].map((n) => (
-          <button
-            key={n}
-            type="button"
-            role="radio"
-            aria-checked={value === n}
-            aria-label={`${label} ${n} of 5`}
-            className={`dot ${value != null && n <= value ? 'on' : ''}`}
-            onClick={() => onChange(value === n ? null : n)}
-          >
-            ★
-          </button>
-        ))}
-      </div>
+    <span className="star" aria-hidden>
+      <span className="star-bg">★</span>
+      <span className="star-fg" style={{ width: `${fill * 100}%` }}>★</span>
+    </span>
+  );
+}
+
+const starFill = (value: number | null, n: number) => (value == null ? 0 : Math.max(0, Math.min(1, value - (n - 1))));
+
+/** Optional 1–5 sub-rating in half stars: tap the left half of a star for .5, the right half for a whole star. Tap your pick again to clear. */
+export function HalfStarPicker({ label, value, onChange }: { label: string; value: number | null; onChange: (v: number | null) => void }) {
+  const pick = (v: number) => onChange(value === v ? null : v);
+  return (
+    <div className="half-stars" role="radiogroup" aria-label={label}>
+      {[1, 2, 3, 4, 5].map((n) => (
+        <span key={n} className="star-slot">
+          <Star fill={starFill(value, n)} />
+          <button type="button" role="radio" aria-checked={value === n - 0.5} aria-label={`${n - 0.5} of 5`} className="half left" onClick={() => pick(n - 0.5)} />
+          <button type="button" role="radio" aria-checked={value === n} aria-label={`${n} of 5`} className="half right" onClick={() => pick(n)} />
+        </span>
+      ))}
     </div>
   );
 }
@@ -54,7 +58,9 @@ export function SubRatingDisplay({ label, value }: { label: string; value: numbe
   return (
     <div className="sub-rating display">
       <span>{label}</span>
-      <span className="stars" aria-label={`${value} of 5`}>{'★'.repeat(value)}<span className="dim">{'★'.repeat(5 - value)}</span></span>
+      <span className="stars" aria-label={`${value} of 5`}>
+        {[1, 2, 3, 4, 5].map((n) => <Star key={n} fill={starFill(value, n)} />)}
+      </span>
     </div>
   );
 }

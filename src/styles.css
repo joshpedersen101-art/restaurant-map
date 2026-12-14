@@ -240,7 +240,8 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .sub-rating .dot { background: none; border: none; font-size: 1.6rem; color: var(--border); padding: 2px 4px; cursor: pointer; min-width: 40px; min-height: 40px; }
 .sub-rating .dot.on { color: var(--fav); }
 .sub-rating.display { font-size: 0.9rem; padding: 2px 0; }
-.stars { color: var(--fav); letter-spacing: 2px; }
+.stars { color: var(--fav); display: inline-flex; gap: 2px; }
+.stars .star { letter-spacing: 0; }
 .stars .dim { color: var(--border); }
 
 /* ===== Forms ===== */
@@ -467,10 +468,19 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .sub-chip.open { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .sub-chip-label { font-size: 0.72rem; }
 .sub-chip-val { font-size: 0.95rem; font-weight: 700; }
-.sub-picker { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 4px 4px 10px; border-radius: 12px; background: var(--surface-2); }
-.sub-picker-stars { display: flex; }
-.sub-picker .dot { background: none; border: none; font-size: 1.6rem; color: var(--border); padding: 2px 4px; cursor: pointer; min-width: 40px; min-height: 40px; }
-.sub-picker .dot.on { color: var(--fav); }
+.sub-picker { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px 10px; border-radius: 12px; background: var(--surface-2); }
+.sub-picker-head { display: flex; align-items: center; gap: 8px; }
+.sub-picker-head .muted { flex: 1; }
+.sub-picker-head .link-btn { padding: 4px 0; }
+.half-stars { display: flex; justify-content: center; }
+.star-slot { position: relative; width: 50px; height: 48px; display: grid; place-items: center; font-size: 2.2rem; }
+.star-slot .half { position: absolute; top: 0; bottom: 0; width: 50%; border: none; background: none; padding: 0; cursor: pointer; }
+.star-slot .half.left { left: 0; }
+.star-slot .half.right { right: 0; }
+.star-slot .half:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; }
+.star { position: relative; display: inline-block; line-height: 1; }
+.star-bg { color: var(--border); }
+.star-fg { position: absolute; left: 0; top: 0; overflow: hidden; white-space: nowrap; color: var(--fav); }
 
 .notes-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; }
 .notes-head label { font-weight: 600; font-size: 0.9rem; }

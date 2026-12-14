@@ -3,7 +3,7 @@ import { useAppData } from '../hooks/useAppData';
 import { fixGrammar, type GrammarChange } from '../lib/grammar';
 import { formatRating, ratingTone } from '../lib/format';
 import type { RatingDrafts, RatingInput } from '../lib/api';
-import { RatingBadge } from './Rating';
+import { HalfStarPicker, RatingBadge } from './Rating';
 
 export const defaultRating = (): RatingInput => ({
   overall_rating: 7,
@@ -162,26 +162,13 @@ function RatingPanel({ value, onChange, name, isMe, onRemove, keepWords }: {
         })}
       </div>
       {open && (
-        <div className="sub-picker" role="radiogroup" aria-label={'full' in open ? open.full : open.label}>
-          <span className="muted small">{'full' in open ? open.full : open.label}</span>
-          <div className="sub-picker-stars">
-            {[1, 2, 3, 4, 5].map((n) => {
-              const cur = value[open.key];
-              return (
-                <button
-                  key={n}
-                  type="button"
-                  role="radio"
-                  aria-checked={cur === n}
-                  aria-label={`${n} of 5`}
-                  className={`dot ${cur != null && n <= cur ? 'on' : ''}`}
-                  onClick={() => { set({ [open.key]: cur === n ? null : n } as Partial<RatingInput>); setOpenSub(null); }}
-                >
-                  ★
-                </button>
-              );
-            })}
+        <div className="sub-picker">
+          <div className="sub-picker-head">
+            <b>{'full' in open ? open.full : open.label}</b>
+            <span className="muted small">{value[open.key] != null ? `${value[open.key]} of 5` : 'Tap a star · left half = ½'}</span>
+            <button type="button" className="link-btn small" onClick={() => setOpenSub(null)}>Done</button>
           </div>
+          <HalfStarPicker label={'full' in open ? open.full : open.label} value={value[open.key]} onChange={(v) => set({ [open.key]: v } as Partial<RatingInput>)} />
         </div>
       )}
 
