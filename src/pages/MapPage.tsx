@@ -16,6 +16,7 @@ import { RestaurantPreview } from '../components/RestaurantPreview';
 import { NearbyList } from '../components/NearbyList';
 import { InstallPrompt } from '../components/InstallPrompt';
 import { ThemeToggle } from '../components/ThemeToggle';
+import { NearestRated } from '../components/NearestRated';
 import type { Restaurant, RestaurantDraft } from '../types';
 
 // Remember where the map was when you switch tabs and come back.
@@ -26,6 +27,7 @@ type Sheet =
   | { kind: 'restaurant'; id: string }
   | { kind: 'add-menu' }
   | { kind: 'nearby' }
+  | { kind: 'nearest' }
   | { kind: 'pin'; lat: number; lng: number }
   | { kind: 'google-place'; draft: RestaurantDraft };
 
@@ -84,6 +86,11 @@ export function MapPage() {
       <InstallPrompt />
 
       <button className="fab" aria-label="Add a restaurant" onClick={() => setSheet({ kind: 'add-menu' })}>+</button>
+      <button className="nearest-btn" onClick={() => setSheet({ kind: 'nearest' })}>🏆 Nearest rated</button>
+
+      <BottomSheet open={sheet.kind === 'nearest'} onClose={close} label="Nearest rated places">
+        {sheet.kind === 'nearest' && <NearestRated onPick={(r) => focusRestaurant(r, setSheet)} />}
+      </BottomSheet>
 
       <BottomSheet open={!!selected} onClose={close} label="Restaurant">
         {selected && <RestaurantPreview r={selected} />}
