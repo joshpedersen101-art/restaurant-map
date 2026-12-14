@@ -55,7 +55,7 @@ const num = (x: unknown) => (x == null ? null : Number(x));
 export function enrich(raw: RawRestaurant): Restaurant {
   const visitDate = new Map((raw.visits ?? []).map((v) => [v.id, v.visit_date]));
   const ratings: Rating[] = (raw.ratings ?? [])
-    .map((x) => ({ ...x, overall_rating: Number(x.overall_rating), date: (x.visit_id && visitDate.get(x.visit_id)) || x.rated_on }))
+    .map((x) => ({ ...x, overall_rating: Number(x.overall_rating), food_rating: num(x.food_rating), service_rating: num(x.service_rating), atmosphere_rating: num(x.atmosphere_rating), value_rating: num(x.value_rating), date: (x.visit_id && visitDate.get(x.visit_id)) || x.rated_on }))
     .sort((a, b) => b.date.localeCompare(a.date) || b.updated_at.localeCompare(a.updated_at));
   const visits: Visit[] = (raw.visits ?? [])
     .map((v) => ({
