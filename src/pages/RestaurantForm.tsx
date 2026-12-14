@@ -1,4 +1,3 @@
-import { useSettings } from '../hooks/useSettings';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMapsLibrary } from '@vis.gl/react-google-maps';
@@ -26,7 +25,7 @@ export function RestaurantForm() {
   const navigate = useNavigate();
   const location = useLocation();
   const { map, refresh } = useAppData();
-  const { priceBreaks } = useSettings();
+  const { priceBreaks } = useAppData();
   const geocoding = useMapsLibrary('geocoding');
   const state = (location.state ?? {}) as { draft?: RestaurantDraft; reverse?: boolean };
 

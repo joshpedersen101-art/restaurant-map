@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import * as api from '../lib/api';
+import { DEFAULT_PRICE_BREAKS, isValidPriceBreaks, priceLabel, type PriceBreaks } from '../lib/format';
 import type { FoodMap, Profile, Restaurant } from '../types';
 
 interface AppData {
@@ -22,6 +23,9 @@ interface AppData {
   refresh: () => Promise<void>;
   reloadMap: () => Promise<void>;
   nameOf: (userId: string | null | undefined) => string;
+  /** Shared $/$$/$$$/$$$$ cutoffs for this map. */
+  priceBreaks: PriceBreaks;
+  setPriceBreaks: (b: PriceBreaks) => void;
 }
 
 const Ctx = createContext<AppData | null>(null);
@@ -78,11 +82,12 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   }, [reloadMap]);
 
   // --- restaurants ---
+  const mapId = map?.id ?? null;
   const refresh = useCallback(async () => {
-    if (!map) return;
+    if (!mapId) return;
     setDataLoading(true);
     try {
-      const list = await api.listRestaurants(map.id);
+      const list = await api.listRestaurants(mapId);
       setRestaurants(list);
       setError(null);
       const missing = list.flatMap((r) => r.photos.map((p) => p.storage_path)).filter((p) => !photoUrlsRef.current[p]);
@@ -95,10 +100,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     } finally {
       setDataLoading(false);
     }
-  }, [map]);
+  }, [mapId]);
 
   useEffect(() => {
-    if (!map) {
+    if (!mapId) {
       setRestaurants([]);
       return;
     }
@@ -110,8 +115,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       timer = window.setTimeout(() => refresh(), 400);
     };
     const channel = supabase
-      .channel(`map-${map.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'restaurants', filter: `map_id=eq.${map.id}` }, bump)
+      .channel(`map-${mapId}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'restaurants', filter: `map_id=eq.${mapId}` }, bump)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'visits' }, bump)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'dishes' }, bump)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'photos' }, bump)
@@ -125,7 +130,51 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       document.removeEventListener('visibilitychange', onFocus);
       window.removeEventListener('online', bump);
     };
-  }, [map, refresh]);
+  }, [mapId, refresh]);
+
+  // --- shared price ranges ---
+  const priceBreaks: PriceBreaks = map && isValidPriceBreaks(map.price_breaks) ? map.price_breaks : DEFAULT_PRICE_BREAKS;
+  const saveTimer = useRef<number | undefined>(undefined);
+  const setPriceBreaks = useCallback(
+    (b: PriceBreaks) => {
+      if (!mapId) return;
+      setMap((m) => (m ? { ...m, price_breaks: b } : m));
+      // Wait until you stop typing, then save for both of you.
+      window.clearTimeout(saveTimer.current);
+      saveTimer.current = window.setTimeout(() => {
+        api.updatePriceBreaks(mapId, b).catch((e) => setError(`Couldn't save price ranges: ${(e as Error).message}`));
+      }, 700);
+    },
+    [mapId],
+  );
+
+  // Your partner changed the map (name or price ranges) → pick it up right away.
+  useEffect(() => {
+    if (!mapId) return;
+    const channel = supabase
+      .channel(`map-row-${mapId}`)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'maps', filter: `id=eq.${mapId}` }, (payload) => {
+        const row = payload.new as Partial<FoodMap>;
+        setMap((m) => (m && m.id === row.id ? { ...m, name: row.name ?? m.name, price_breaks: row.price_breaks ?? m.price_breaks } : m));
+      })
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [mapId]);
+
+  // One-time: ranges saved on this phone before they were shared → move them onto the map.
+  useEffect(() => {
+    if (!map) return;
+    const raw = localStorage.getItem('priceBreaks');
+    if (!raw) return;
+    localStorage.removeItem('priceBreaks');
+    try {
+      const local = JSON.parse(raw);
+      const isDefault = map.price_breaks?.every((n, i) => n === DEFAULT_PRICE_BREAKS[i]);
+      if (isValidPriceBreaks(local) && isDefault && local.some((n: number, i: number) => n !== DEFAULT_PRICE_BREAKS[i])) setPriceBreaks(local);
+    } catch { /* ignore */ }
+  }, [map, setPriceBreaks]);
 
   const value = useMemo<AppData>(() => {
     const me = members.find((m) => m.id === userId) ?? null;
@@ -148,8 +197,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       refresh,
       reloadMap,
       nameOf: (id) => (id === userId ? 'You' : members.find((m) => m.id === id)?.display_name || 'Partner'),
+      priceBreaks,
+      setPriceBreaks,
     };
-  }, [session, userId, authLoading, recovering, map, mapLoading, members, restaurants, dataLoading, error, photoUrls, refresh, reloadMap]);
+  }, [session, userId, authLoading, recovering, map, mapLoading, members, restaurants, dataLoading, error, photoUrls, refresh, reloadMap, priceBreaks, setPriceBreaks]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -163,4 +214,10 @@ export function useAppData() {
 export function useRestaurant(id: string | undefined) {
   const { restaurants } = useAppData();
   return restaurants.find((r) => r.id === id) ?? null;
+}
+
+/** Returns a function that turns a price level into "$$ ($10–20)" using your shared price ranges. */
+export function useFormatPrice() {
+  const { priceBreaks } = useAppData();
+  return (p: number | null | undefined) => (p == null ? '' : priceLabel(p, priceBreaks));
 }

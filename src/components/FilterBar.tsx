@@ -2,14 +2,13 @@ import { useMemo, useState } from 'react';
 import { BottomSheet } from './BottomSheet';
 import { useFilters } from '../hooks/useFilters';
 import { useAppData } from '../hooks/useAppData';
-import { useSettings } from '../hooks/useSettings';
 import { countActive, EMPTY_FILTERS, type Filters } from '../lib/filters';
 import { PRICE_LABELS, priceLabel } from '../lib/format';
 
 export function FilterBar() {
   const { filters, setFilters } = useFilters();
   const { restaurants, partner } = useAppData();
-  const { priceBreaks } = useSettings();
+  const { priceBreaks } = useAppData();
   const [open, setOpen] = useState(false);
   const set = (patch: Partial<Filters>) => setFilters({ ...filters, ...patch });
   const n = countActive(filters);

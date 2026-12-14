@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
-import { useAppData } from '../hooks/useAppData';
+import { useFormatPrice, useAppData } from '../hooks/useAppData';
 import { useGeolocation } from '../hooks/useGeolocation';
-import { useFormatPrice, useSettings } from '../hooks/useSettings';
+import { useSettings } from '../hooks/useSettings';
 import { directionsUrl, distanceKm, formatDate, formatDistance, isIOS } from '../lib/format';
 import { cuisineEmoji } from '../lib/cuisine';
 import { PhotoImg } from './PhotoImg';

@@ -12,7 +12,7 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
 /** The map you joined most recently (joining your partner's map switches you to it). */
 export async function getMyMap(userId: string): Promise<FoodMap | null> {
   const rows = check(
-    await supabase.from('map_members').select('joined_at, maps(id, name, invite_code, created_by)').eq('user_id', userId).order('joined_at', { ascending: false }).limit(1),
+    await supabase.from('map_members').select('joined_at, maps(id, name, invite_code, created_by, price_breaks)').eq('user_id', userId).order('joined_at', { ascending: false }).limit(1),
   );
   return ((rows?.[0] as unknown as { maps: FoodMap } | undefined)?.maps) ?? null;
 }
@@ -27,6 +27,10 @@ export async function joinMap(code: string): Promise<FoodMap> {
 
 export async function renameMap(id: string, name: string) {
   check(await supabase.from('maps').update({ name }).eq('id', id));
+}
+
+export async function updatePriceBreaks(id: string, price_breaks: [number, number, number]) {
+  check(await supabase.from('maps').update({ price_breaks }).eq('id', id));
 }
 
 export async function getMembers(mapId: string): Promise<Profile[]> {

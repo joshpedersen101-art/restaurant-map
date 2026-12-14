@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import { useSettings } from '../hooks/useSettings';
+import { useAppData } from '../hooks/useAppData';
 import { DEFAULT_PRICE_BREAKS, PRICE_LABELS, priceRange, type PriceBreaks } from '../lib/format';
 
 const isValid = (n: number[]) => n.every((x) => Number.isInteger(x) && x > 0) && n[0] < n[1] && n[1] < n[2];
 
 /** Lets you set your own per-person dollar cutoffs for $, $$, $$$ and $$$$. */
 export function PriceRangeSettings() {
-  const { priceBreaks, setPriceBreaks } = useSettings();
+  const { priceBreaks, setPriceBreaks } = useAppData();
   const [text, setText] = useState(priceBreaks.map(String));
   useEffect(() => setText(priceBreaks.map(String)), [priceBreaks]);
 
@@ -39,7 +39,7 @@ export function PriceRangeSettings() {
   return (
     <section className="card">
       <h2>Price ranges</h2>
-      <p className="muted small">What each price level means to you, per person. Change the numbers to fit your budget.</p>
+      <p className="muted small">What each price level means to you, per person. Shared with everyone on your map, so you both see the same ranges.</p>
       <div className="price-rows">
         <div className="price-row"><b>$</b><span>under</span>{input(0)}</div>
         <div className="price-row"><b>$$</b><span>{`$${preview[0]} to`}</span>{input(1)}</div>

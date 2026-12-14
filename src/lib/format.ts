@@ -19,6 +19,9 @@ export const PRICE_LABELS = ['Free', '$', '$$', '$$$', '$$$$'];
 export type PriceBreaks = [number, number, number];
 export const DEFAULT_PRICE_BREAKS: PriceBreaks = [10, 20, 40];
 
+export const isValidPriceBreaks = (b: unknown): b is PriceBreaks =>
+  Array.isArray(b) && b.length === 3 && b.every((n) => Number.isInteger(n) && n > 0) && b[0] < b[1] && b[1] < b[2];
+
 /** "under $10", "$10–20", "$20–40", "$40+" */
 export function priceRange(p: number, [a, b, c]: PriceBreaks): string {
   return ['free', `under $${a}`, `$${a}–${b}`, `$${b}–${c}`, `$${c}+`][p] ?? '';

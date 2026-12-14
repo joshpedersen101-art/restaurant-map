@@ -10,6 +10,7 @@ export interface FoodMap {
   name: string;
   invite_code: string;
   created_by: string | null;
+  price_breaks: [number, number, number];
 }
 
 export interface Dish {
