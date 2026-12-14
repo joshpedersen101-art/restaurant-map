@@ -381,3 +381,14 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .price-input { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
 .price-input input { width: 80px; padding: 8px 10px; font-size: 1rem; }
 .error-text { color: var(--danger); }
+
+/* Tap a rating to change it */
+.rating-cell.tappable, .rating-tap, .rating-link { background: none; border: none; color: inherit; font-family: inherit; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.rating-cell.tappable:active .rating-badge, .rating-tap:active .rating-badge { transform: scale(0.92); }
+.rating-tap { align-self: flex-start; }
+.rating-tap { font-size: inherit; }
+.rating-link { font-size: inherit; font-weight: inherit; }
+.edit-hint { color: var(--muted); font-size: 0.85em; margin-left: 2px; }
+.quick-rating { margin: 12px 0; display: flex; flex-direction: column; gap: 10px; animation: quick-in 0.18s ease-out; }
+.quick-rating p { margin: 0; }
+@keyframes quick-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }

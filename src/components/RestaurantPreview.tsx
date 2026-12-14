@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useFormatPrice, useAppData } from '../hooks/useAppData';
 import { useGeolocation } from '../hooks/useGeolocation';
@@ -6,6 +7,7 @@ import { directionsUrl, distanceKm, formatDate, formatDistance, isIOS } from '..
 import { cuisineEmoji } from '../lib/cuisine';
 import { PhotoImg } from './PhotoImg';
 import { RatingBadge } from './Rating';
+import { QuickRating } from './QuickRating';
 import type { Restaurant } from '../types';
 
 /** What you see after tapping a pin. */
@@ -15,6 +17,8 @@ export function RestaurantPreview({ r }: { r: Restaurant }) {
   const { position } = useGeolocation();
   const { units } = useSettings();
   const formatPrice = useFormatPrice();
+  const [rating, setRating] = useState(false);
+  useEffect(() => setRating(false), [r.id]);
   const noteVisit = r.visits.find((v) => v.notes?.trim());
   const myRating = userId ? r.ratingByUser[userId] : undefined;
   const herRating = partner ? r.ratingByUser[partner.id] : undefined;
@@ -34,14 +38,19 @@ export function RestaurantPreview({ r }: { r: Restaurant }) {
             <div className="muted small">Last visit {formatDate(r.lastVisitDate) || '–'} · added by {nameOf(r.created_by)}</div>
           )}
         </div>
-        {r.status === 'visited' && <RatingBadge value={r.combinedRating} size="lg" label="Combined rating" />}
+        {r.status === 'visited' && (
+          <button className="rating-tap" onClick={() => setRating((o) => !o)} aria-expanded={rating} aria-label="Change your rating">
+            <RatingBadge value={r.combinedRating} size="lg" label="Combined rating" />
+          </button>
+        )}
       </div>
       {r.status === 'visited' && (myRating != null || herRating != null) && (
         <div className="preview-ratings">
-          <span>You: <b>{myRating ?? '–'}</b></span>
+          <button className="rating-link" onClick={() => setRating((o) => !o)} aria-label="Change your rating">You: <b>{myRating ?? '–'}</b> <span className="edit-hint" aria-hidden>✎</span></button>
           {partner && <span>{partner.display_name}: <b>{herRating ?? '–'}</b></span>}
         </div>
       )}
+      {r.status === 'visited' && rating && <QuickRating key={r.id} r={r} onClose={() => setRating(false)} />}
       {noteVisit && <p className="preview-notes">“{noteVisit.notes!.length > 160 ? noteVisit.notes!.slice(0, 160) + '…' : noteVisit.notes}”</p>}
       <div className="row gap wrap">
         <button className="btn" onClick={() => navigate(`/restaurant/${r.id}`)}>View details</button>

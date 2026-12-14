@@ -111,6 +111,11 @@ export async function saveVisit(restaurantId: string, visit: VisitInput, dishes:
   return id!;
 }
 
+/** Change just the overall rating on one of your visits. */
+export async function updateVisitRating(id: string, overall_rating: number) {
+  check(await supabase.from('visits').update({ overall_rating }).eq('id', id));
+}
+
 export async function deleteVisit(id: string) {
   check(await supabase.from('visits').delete().eq('id', id));
 }

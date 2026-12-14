@@ -4,6 +4,7 @@ import { AdvancedMarker, ColorScheme, Map } from '@vis.gl/react-google-maps';
 import { Header } from '../components/Header';
 import { PhotoImg } from '../components/PhotoImg';
 import { RatingBadge, SubRatingDisplay } from '../components/Rating';
+import { QuickRating } from '../components/QuickRating';
 import { useFormatPrice, useAppData, useRestaurant } from '../hooks/useAppData';
 import { useSettings } from '../hooks/useSettings';
 import * as api from '../lib/api';
@@ -20,6 +21,7 @@ export function RestaurantDetail() {
   const formatPrice = useFormatPrice();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
+  const [rating, setRating] = useState(false);
 
   if (!r) {
     return (
@@ -91,11 +93,16 @@ export function RestaurantDetail() {
 
         {r.status === 'visited' && (
           <div className="ratings-row">
-            <div className="rating-cell"><RatingBadge value={mine} size="lg" label="Your rating" /><span>You</span></div>
+            <button className="rating-cell tappable" onClick={() => setRating((o) => !o)} aria-expanded={rating} aria-label="Change your rating">
+              <RatingBadge value={mine} size="lg" label="Your rating" /><span>You <span className="edit-hint" aria-hidden>✎</span></span>
+            </button>
             {partner && <div className="rating-cell"><RatingBadge value={hers} size="lg" label={`${partner.display_name}'s rating`} /><span>{partner.display_name}</span></div>}
-            <div className="rating-cell"><RatingBadge value={r.combinedRating} size="lg" label="Combined rating" /><span>Combined</span></div>
+            <button className="rating-cell tappable" onClick={() => setRating((o) => !o)} aria-expanded={rating} aria-label="Change your rating">
+              <RatingBadge value={r.combinedRating} size="lg" label="Combined rating" /><span>Combined</span>
+            </button>
           </div>
         )}
+        {r.status === 'visited' && rating && <QuickRating r={r} onClose={() => setRating(false)} />}
         {r.visits.length > 1 && <p className="muted small center">All-time average {formatRating(r.averageRating)} over {r.visits.length} visits</p>}
 
         <div className="action-grid">

@@ -24,7 +24,11 @@ export function BottomSheet({ open, onClose, children, label }: { open: boolean;
         aria-modal="true"
         aria-label={label}
         onClick={(e) => e.stopPropagation()}
-        onTouchStart={(e) => (startY.current = e.touches[0].clientY)}
+        onTouchStart={(e) => {
+          // Don't drag the sheet when you're sliding a rating.
+          const onSlider = (e.target as HTMLElement).closest?.('input[type="range"]');
+          startY.current = onSlider ? null : e.touches[0].clientY;
+        }}
         onTouchMove={(e) => {
           if (startY.current == null || !sheet.current) return;
           const dy = e.touches[0].clientY - startY.current;
