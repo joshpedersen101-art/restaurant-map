@@ -8,6 +8,8 @@ interface AppData {
   session: Session | null;
   userId: string | null;
   authLoading: boolean;
+  recovering: boolean;
+  endRecovery: () => void;
   map: FoodMap | null;
   mapLoading: boolean;
   members: Profile[];
@@ -27,6 +29,7 @@ const Ctx = createContext<AppData | null>(null);
 export function AppDataProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [recovering, setRecovering] = useState(false);
   const [map, setMap] = useState<FoodMap | null>(null);
   const [mapLoading, setMapLoading] = useState(false);
   const [members, setMembers] = useState<Profile[]>([]);
@@ -45,7 +48,10 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       setSession(data.session);
       setAuthLoading(false);
     });
-    const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
+    const { data } = supabase.auth.onAuthStateChange((event, s) => {
+      setSession(s);
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true);
+    });
     return () => data.subscription.unsubscribe();
   }, []);
 
@@ -128,6 +134,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       session,
       userId,
       authLoading,
+      recovering,
+      endRecovery: () => setRecovering(false),
       map,
       mapLoading,
       members,
@@ -141,7 +149,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       reloadMap,
       nameOf: (id) => (id === userId ? 'You' : members.find((m) => m.id === id)?.display_name || 'Partner'),
     };
-  }, [session, userId, authLoading, map, mapLoading, members, restaurants, dataLoading, error, photoUrls, refresh, reloadMap]);
+  }, [session, userId, authLoading, recovering, map, mapLoading, members, restaurants, dataLoading, error, photoUrls, refresh, reloadMap]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

@@ -28,19 +28,10 @@ You'll set up three free accounts: **Supabase** (stores your data), **Google Clo
 2. Click **New project**. Name it `food-map`, make up a database password (save it somewhere), pick the region closest to you (e.g. *West US*), and click **Create new project**. Wait about 2 minutes.
 3. In the left menu open **SQL Editor** → **New query**.
 4. Open the file [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql) in this repository, copy **all** of it, paste it into the editor, and click **Run**. You should see "Success. No rows returned."
-5. **Make the login email include a code** (needed on iPhone):
-   - Left menu → **Authentication** → **Emails** (or **Email Templates**) → **Magic Link**.
-   - Replace the message body with:
-     ```html
-     <h2>Your Food Map sign-in code</h2>
-     <p>Type this code in the app:</p>
-     <p style="font-size:28px;font-weight:bold;letter-spacing:4px">{{ .Token }}</p>
-     ```
-   - Click **Save**.
-6. **Tell Supabase your app's address:** **Authentication** → **URL Configuration**.
+5. **Tell Supabase your app's address:** **Authentication** → **URL Configuration**.
    - **Site URL:** `https://YOUR-GITHUB-USERNAME.github.io/YOUR-REPO-NAME/`
    - **Redirect URLs:** add that same address, plus `http://localhost:5173` (for testing on a computer).
-7. **Copy your keys:** **Project Settings** (gear icon) → **API** (or **API Keys**). Keep this tab open; you'll need:
+6. **Copy your keys:** **Project Settings** (gear icon) → **API** (or **API Keys**). Keep this tab open; you'll need:
    - **Project URL** (looks like `https://abcdefgh.supabase.co`)
    - **anon public** key (a long text starting with `eyJ…`), or the **publishable** key (`sb_publishable_…`) if that's what you see. Either works.
 
@@ -70,12 +61,10 @@ You'll set up three free accounts: **Supabase** (stores your data), **Google Clo
 
 ### Step 3: GitHub (hosting)
 
-1. In your repository, go to **Settings** → **Secrets and variables** → **Actions** → **New repository secret**. Add these one at a time (name exactly as written):
+1. In your repository, go to **Settings** → **Secrets and variables** → **Actions** → **New repository secret**. Add these (name exactly as written). The Supabase address and public key are already built into the app (`src/lib/config.ts`), so they don't need secrets:
 
    | Name | Value |
    |---|---|
-   | `VITE_SUPABASE_URL` | your Supabase Project URL |
-   | `VITE_SUPABASE_ANON_KEY` | your Supabase anon / publishable key |
    | `VITE_GOOGLE_MAPS_API_KEY` | your Google API key |
    | `VITE_GOOGLE_MAP_ID` | your Map ID (optional; skip if you didn't make one) |
 
@@ -91,7 +80,7 @@ From now on, every change pushed to `main` automatically updates the app. A seco
 1. Open the link in **Safari** (it must be Safari, not Chrome or a link inside Instagram or Messages previews).
 2. Tap the **Share** button (square with an up arrow) at the bottom.
 3. Scroll down → **Add to Home Screen** → **Add**.
-4. Open **Food Map** from your home screen and sign in there. (The home-screen app has its own login, separate from Safari.)
+4. Open **Food Map** from your home screen and sign in there with your email and password. (The home-screen app has its own login, separate from Safari.)
 5. When asked, **Allow** location so the map can show where you are.
 
 **Android**
@@ -101,9 +90,9 @@ From now on, every change pushed to `main` automatically updates the app. A seco
 
 ### Step 5: Share the map with your partner
 
-1. **You:** sign in with your email (you'll get a 6-digit code) → tap **Start a new map**.
+1. **You:** tap **Create account** (email + password) → tap the confirmation link Supabase emails you (it's fine if it opens in Safari) → sign in → tap **Start a new map**.
 2. **You:** go to **Settings** → **Send invite link** and text it to your partner, or just tell them the 8-letter invite code.
-3. **Your partner:** open the link (or the app), sign in with *their own* email, and enter the invite code → **Join**.
+3. **Your partner:** open the link (or the app), create *their own* account the same way, sign in, and enter the invite code → **Join**.
 
 Now you're both on the same map. 🎉
 
@@ -147,7 +136,7 @@ supabase/migrations/   the database setup SQL (tables + security rules)
 .github/workflows/     auto-deploy to GitHub Pages + keep Supabase awake
 ```
 
-**How it's built:** React + TypeScript + Vite, `vite-plugin-pwa` (installable, works offline with the last-loaded data), Google Maps via `@vis.gl/react-google-maps` with marker clustering, and Supabase for login (email code), Postgres with Row Level Security, photo storage and realtime sync. Photos are shrunk to max 1600px JPEG before upload to stay within Supabase's free 1 GB.
+**How it's built:** React + TypeScript + Vite, `vite-plugin-pwa` (installable, works offline with the last-loaded data), Google Maps via `@vis.gl/react-google-maps` with marker clustering, and Supabase for login (email + password), Postgres with Row Level Security, photo storage and realtime sync. Photos are shrunk to max 1600px JPEG before upload to stay within Supabase's free 1 GB.
 
 ---
 
@@ -156,8 +145,9 @@ supabase/migrations/   the database setup SQL (tables + security rules)
 - **"Almost there! Missing keys"**: a GitHub secret is missing or misspelled. Fix it, then re-run the deploy in the **Actions** tab.
 - **Map is gray / "This page can't load Google Maps correctly"**: check the Google key's website restriction matches your GitHub Pages address exactly (`https://USERNAME.github.io/*`), and that billing is linked and all three APIs are enabled.
 - **Search says "unavailable"**: **Places API (New)** isn't enabled, or today's quota cap was reached.
-- **No sign-in email**: check spam. Supabase's free email sender allows only a few emails per hour, so wait a bit before trying again.
-- **Email has a link but no code**: redo Setup Step 1.5 (add `{{ .Token }}` to the Magic Link template).
+- **No confirmation email**: check spam. Supabase's free email sender allows only a few emails per hour, so wait a bit before trying again.
+- **"Please confirm your email first"**: tap the link in the email from Supabase, then sign in again.
+- **Forgot password**: tap **Forgot password?** on the sign-in screen. The reset link opens in Safari; set the new password there, then sign in to the home-screen app with it.
 - **"Invite code not found"**: codes are 8 letters/numbers; check for typos (0 vs O).
 - **Database paused** (Supabase emails you): open supabase.com → your project → **Restore**. The keep-awake workflow should prevent this.
 - **App didn't update after a change**: close the app fully and reopen it; it updates itself in the background.

@@ -1,8 +1,14 @@
+// Supabase's project URL and *publishable* key are meant to be public (every visitor's
+// browser receives them); Row Level Security in the database protects the data.
+// Never put the secret / service_role key here.
+const SUPABASE_URL = 'https://muashyjajvfqmeeebxdz.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_C9yb52mMcA-sZsOVbCMrIw_5ytMEg7J';
+
 export const config = {
   googleMapsKey: import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined,
   googleMapId: (import.meta.env.VITE_GOOGLE_MAP_ID as string | undefined) || 'DEMO_MAP_ID',
-  supabaseUrl: import.meta.env.VITE_SUPABASE_URL as string | undefined,
-  supabaseAnonKey: import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined,
+  supabaseUrl: (import.meta.env.VITE_SUPABASE_URL as string | undefined) || SUPABASE_URL,
+  supabaseAnonKey: (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || SUPABASE_PUBLISHABLE_KEY,
 };
 
 export const missingConfig = [

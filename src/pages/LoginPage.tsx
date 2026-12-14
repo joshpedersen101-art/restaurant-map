@@ -1,38 +1,59 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
 
+type Mode = 'signin' | 'signup' | 'forgot';
+
+const appUrl = () => location.origin + location.pathname;
+
 /**
- * Sign in with a 6-digit code sent by email.
- * (A code works better than a magic link on iPhone: links open in Safari,
- * but a home-screen app keeps its own separate login.)
+ * Email + password sign-in. (Passwords work better than magic links on iPhone:
+ * links open in Safari, but a home-screen app keeps its own separate login.)
  */
 export function LoginPage() {
+  const [mode, setMode] = useState<Mode>('signin');
   const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [sent, setSent] = useState(false);
+  const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
 
-  const send = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
+  const switchTo = (m: Mode) => {
+    setMode(m);
     setError(null);
-    const { error } = await supabase.auth.signInWithOtp({
-      email: email.trim(),
-      options: { emailRedirectTo: location.origin + location.pathname },
-    });
-    setBusy(false);
-    if (error) setError(error.message);
-    else setSent(true);
+    setInfo(null);
   };
 
-  const verify = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
-    const { error } = await supabase.auth.verifyOtp({ email: email.trim(), token: code.trim(), type: 'email' });
-    setBusy(false);
-    if (error) setError(error.message.includes('expired') || error.message.includes('invalid') ? 'That code is wrong or expired. Try again or send a new one.' : error.message);
+    setInfo(null);
+    const addr = email.trim();
+    try {
+      if (mode === 'signin') {
+        const { error } = await supabase.auth.signInWithPassword({ email: addr, password });
+        if (error) {
+          if (/confirm/i.test(error.message)) throw new Error('Please confirm your email first. Check your inbox (and spam) for the link from Supabase.');
+          if (/invalid/i.test(error.message)) throw new Error('Wrong email or password.');
+          throw error;
+        }
+      } else if (mode === 'signup') {
+        const { data, error } = await supabase.auth.signUp({ email: addr, password, options: { emailRedirectTo: appUrl() } });
+        if (error) throw error;
+        if (!data.session) {
+          setInfo('Almost done! We sent a confirmation link to your email. Tap it once, then come back here and sign in.');
+          setMode('signin');
+        }
+      } else {
+        const { error } = await supabase.auth.resetPasswordForEmail(addr, { redirectTo: appUrl() });
+        if (error) throw error;
+        setInfo('Check your email for a link to choose a new password.');
+      }
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -41,24 +62,82 @@ export function LoginPage() {
         <div className="logo" aria-hidden>🍽️</div>
         <h1>Our Food Map</h1>
         <p className="muted">Every restaurant we've eaten at, on one shared map.</p>
-        {!sent ? (
-          <form onSubmit={send} className="form">
+
+        {mode !== 'forgot' && (
+          <div className="segmented" role="tablist">
+            <button role="tab" aria-selected={mode === 'signin'} className={mode === 'signin' ? 'on' : ''} onClick={() => switchTo('signin')}>Sign in</button>
+            <button role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'on' : ''} onClick={() => switchTo('signup')}>Create account</button>
+          </div>
+        )}
+
+        <form onSubmit={submit} className="form">
+          {mode === 'forgot' && <p>Enter your email and we'll send you a link to set a new password.</p>}
+          <label className="field">
+            <span>Email</span>
+            <input type="email" inputMode="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+          </label>
+          {mode !== 'forgot' && (
             <label className="field">
-              <span>Your email</span>
-              <input type="email" inputMode="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+              <span>Password {mode === 'signup' && <span className="muted small">(at least 8 characters)</span>}</span>
+              <input
+                type="password"
+                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                required
+                minLength={mode === 'signup' ? 8 : undefined}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
             </label>
-            <button className="btn block" disabled={busy}>{busy ? 'Sending…' : 'Send me a sign-in code'}</button>
-          </form>
+          )}
+          <button className="btn block" disabled={busy}>
+            {busy ? 'One moment…' : mode === 'signin' ? 'Sign in' : mode === 'signup' ? 'Create account' : 'Send reset link'}
+          </button>
+          {mode === 'signin' && <button type="button" className="link-btn" onClick={() => switchTo('forgot')}>Forgot password?</button>}
+          {mode === 'forgot' && <button type="button" className="link-btn" onClick={() => switchTo('signin')}>Back to sign in</button>}
+        </form>
+        {info && <p className="toast">{info}</p>}
+        {error && <p className="error">{error}</p>}
+      </div>
+    </div>
+  );
+}
+
+/** Shown after tapping a "reset password" email link. */
+export function NewPasswordPage({ onDone }: { onDone: () => void }) {
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    const { error } = await supabase.auth.updateUser({ password });
+    setBusy(false);
+    if (error) setError(error.message);
+    else setDone(true);
+  };
+
+  return (
+    <div className="center-screen">
+      <div className="login">
+        <div className="logo" aria-hidden>🔑</div>
+        <h1>Choose a new password</h1>
+        {done ? (
+          <>
+            <p>Password updated! If you use the home-screen app, open it and sign in with your new password.</p>
+            <button className="btn block" onClick={onDone}>Continue</button>
+          </>
         ) : (
-          <form onSubmit={verify} className="form">
-            <p>We emailed a code to <b>{email}</b>. Type it here:</p>
-            <input className="code-input" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]*" maxLength={8} required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} placeholder="123456" aria-label="Sign-in code" />
-            <button className="btn block" disabled={busy || code.length < 6}>{busy ? 'Checking…' : 'Sign in'}</button>
-            <button type="button" className="link-btn" onClick={() => { setSent(false); setCode(''); }}>Use a different email / resend</button>
-            <p className="muted small">No email? Check spam. Codes can take a minute.</p>
+          <form className="form" onSubmit={save}>
+            <label className="field">
+              <span>New password <span className="muted small">(at least 8 characters)</span></span>
+              <input type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} />
+            </label>
+            <button className="btn block" disabled={busy}>{busy ? 'Saving…' : 'Save password'}</button>
+            {error && <p className="error">{error}</p>}
           </form>
         )}
-        {error && <p className="error">{error}</p>}
       </div>
     </div>
   );

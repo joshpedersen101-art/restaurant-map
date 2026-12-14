@@ -13,7 +13,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { RestaurantDetail } from './pages/RestaurantDetail';
 import { RestaurantForm } from './pages/RestaurantForm';
 import { VisitForm } from './pages/VisitForm';
-import { LoginPage } from './pages/LoginPage';
+import { LoginPage, NewPasswordPage } from './pages/LoginPage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { SetupPage } from './pages/SetupPage';
 import * as api from './lib/api';
@@ -48,12 +48,13 @@ function Splash() {
 
 /** Decides what to show: login → create/join a map → the app. */
 function Gate() {
-  const { session, authLoading, map, mapLoading } = useAppData();
+  const { session, authLoading, map, mapLoading, recovering, endRecovery } = useAppData();
   const location = useLocation();
   const joinCode = location.pathname.match(/^\/join\/([A-Za-z0-9]+)/)?.[1];
 
   if (authLoading) return <Splash />;
   if (!session) return <LoginPage />;
+  if (recovering) return <NewPasswordPage onDone={endRecovery} />;
   if (!map && mapLoading) return <Splash />;
   if (!map) return <OnboardingPage initialCode={joinCode} />;
   if (joinCode && joinCode.toUpperCase() !== map.invite_code) return <JoinOther code={joinCode} />;

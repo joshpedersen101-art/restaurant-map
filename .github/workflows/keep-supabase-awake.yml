@@ -13,10 +13,9 @@ jobs:
     steps:
       - name: Ping Supabase
         env:
-          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://muashyjajvfqmeeebxdz.supabase.co' }}
+          SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'sb_publishable_C9yb52mMcA-sZsOVbCMrIw_5ytMEg7J' }}
         run: |
-          if [ -z "$SUPABASE_URL" ]; then echo "Secrets not set yet, skipping."; exit 0; fi
           curl --fail --silent --show-error \
             -H "apikey: $SUPABASE_ANON_KEY" \
             -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
