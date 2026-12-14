@@ -68,7 +68,7 @@ export function enrich(raw: RawRestaurant): Restaurant {
   const latestByUser: Record<string, Rating> = {};
   for (const x of ratings) if (!(x.user_id in latestByUser)) latestByUser[x.user_id] = x;
   const ratingByUser = Object.fromEntries(Object.entries(latestByUser).map(([k, x]) => [k, x.overall_rating]));
-  const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null); // not rounded
+  const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
   return {
     ...raw,
     tags: raw.tags ?? [],
