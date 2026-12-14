@@ -117,6 +117,26 @@ const SUBS = [
 ] as const;
 type SubKey = (typeof SUBS)[number]['key'];
 
+/** How much each star rating counts toward the suggested overall score: food and value matter most. */
+export const SUB_WEIGHTS: Record<SubKey, number> = { food_rating: 0.35, value_rating: 0.35, service_rating: 0.15, atmosphere_rating: 0.15 };
+
+/**
+ * A 1–10 overall score suggested by the stars (1★ → 1, 5★ → 10), weighted by SUB_WEIGHTS over
+ * whichever categories were rated, rounded to the nearest quarter. Null when no stars are set.
+ */
+export function suggestedOverall(r: RatingInput): number | null {
+  let total = 0;
+  let weight = 0;
+  for (const { key } of SUBS) {
+    const v = r[key];
+    if (v == null) continue;
+    total += SUB_WEIGHTS[key] * (1 + ((v - 1) * 9) / 4);
+    weight += SUB_WEIGHTS[key];
+  }
+  if (!weight) return null;
+  return Math.min(10, Math.max(1, Math.round((total / weight) * 4) / 4));
+}
+
 /** The selected person's rating: big score, slider, food/service/vibe/value chips, notes. */
 function RatingPanel({ value, onChange, name, isMe, onRemove, keepWords }: {
   value: RatingInput;
@@ -129,6 +149,7 @@ function RatingPanel({ value, onChange, name, isMe, onRemove, keepWords }: {
   const set = (patch: Partial<RatingInput>) => onChange({ ...value, ...patch });
   const [openSub, setOpenSub] = useState<SubKey | null>(null);
   const open = SUBS.find((x) => x.key === openSub);
+  const suggestion = suggestedOverall(value);
   const tone = ratingTone(value.overall_rating);
 
   return (
@@ -169,6 +190,18 @@ function RatingPanel({ value, onChange, name, isMe, onRemove, keepWords }: {
             <button type="button" className="link-btn small" onClick={() => setOpenSub(null)}>Done</button>
           </div>
           <HalfStarPicker label={'full' in open ? open.full : open.label} value={value[open.key]} onChange={(v) => set({ [open.key]: v } as Partial<RatingInput>)} />
+        </div>
+      )}
+
+      {suggestion != null && (
+        <div className={`suggest-row ${suggestion === value.overall_rating ? 'match' : ''}`}>
+          <div className="suggest-text">
+            <span>{suggestion === value.overall_rating ? '✓ Your score matches your stars' : <>💡 Your stars suggest <b>{formatRating(suggestion)}</b></>}</span>
+            <span className="muted small">Food &amp; value count most</span>
+          </div>
+          {suggestion !== value.overall_rating && (
+            <button type="button" className="btn small" onClick={() => set({ overall_rating: suggestion })}>Use {formatRating(suggestion)}</button>
+          )}
         </div>
       )}
 
