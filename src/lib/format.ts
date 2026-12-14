@@ -28,6 +28,24 @@ export function priceRange(p: number, [a, b, c]: PriceBreaks): string {
   return ['free', `under $${a}`, `$${a}–${b}`, `$${b}–${c}`, `$${c}+`][p] ?? '';
 }
 
+/**
+ * Which of your price levels a per-person price falls in (using the middle of Google's range).
+ * $ = under the first cutoff, $$ = up to the second, $$$ = up to the third, $$$$ = above.
+ */
+export function levelForPrice(perPerson: number, [a, b, c]: PriceBreaks): number {
+  if (perPerson < a) return 1;
+  if (perPerson <= b) return 2;
+  if (perPerson <= c) return 3;
+  return 4;
+}
+
+/** "$10–20 per person" from Google's range. */
+export function formatPriceHint(h: { start: number; end: number | null; currency: string }): string {
+  const sym = h.currency === 'USD' ? '$' : `${h.currency} `;
+  const n = (x: number) => String(Math.round(x));
+  return h.end != null ? `${sym}${n(h.start)}–${n(h.end)} per person` : `${sym}${n(h.start)}+ per person`;
+}
+
 /** "$$ ($10–20)" */
 export function priceLabel(p: number, breaks: PriceBreaks): string {
   return p === 0 ? 'Free' : `${PRICE_LABELS[p]} (${priceRange(p, breaks)})`;

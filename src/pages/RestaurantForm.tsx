@@ -9,9 +9,9 @@ import { defaultRating } from '../components/RatingFields';
 import { useAppData, useRestaurant } from '../hooks/useAppData';
 import * as api from '../lib/api';
 import { CUISINES } from '../lib/config';
-import { formatDate, PRICE_LABELS, priceLabel } from '../lib/format';
+import { formatDate, formatPriceHint, levelForPrice, PRICE_LABELS, priceLabel } from '../lib/format';
 import { reverseGeocode } from '../lib/places';
-import type { RestaurantDraft, Status } from '../types';
+import type { PlaceDraft, RestaurantDraft, Status } from '../types';
 
 /** Add a new restaurant (with your first visit) or edit an existing one's details. */
 export function RestaurantForm() {
@@ -22,9 +22,18 @@ export function RestaurantForm() {
   const location = useLocation();
   const { map, refresh, priceBreaks, userId, members, nameOf } = useAppData();
   const geocoding = useMapsLibrary('geocoding');
-  const state = (location.state ?? {}) as { draft?: RestaurantDraft; reverse?: boolean };
+  const state = (location.state ?? {}) as { draft?: PlaceDraft; reverse?: boolean };
 
-  const [draft, setDraft] = useState<RestaurantDraft>(() => state.draft ?? {});
+  // Google's per-person price range (if it has one) sets the default $–$$$$ using your price ranges.
+  const priceHint = state.draft?.price_hint ?? null;
+  const [draft, setDraft] = useState<RestaurantDraft>(() => {
+    const { price_hint, ...d } = state.draft ?? {};
+    if (price_hint && price_hint.currency === 'USD') {
+      const mid = price_hint.end != null ? (price_hint.start + price_hint.end) / 2 : price_hint.start;
+      return { ...d, price_level: levelForPrice(mid, priceBreaks) };
+    }
+    return d;
+  });
   const [status, setStatus] = useState<Status>('visited');
   const [visitState, setVisitState] = useState<VisitState>(() => emptyVisit(userId));
   const [asVisit, setAsVisit] = useState(true);
@@ -190,6 +199,7 @@ export function RestaurantForm() {
             </select>
           </label>
         </div>
+        {priceHint && <p className="muted small price-hint">💵 Google Maps says {formatPriceHint(priceHint)}</p>}
 
         <label className="field">
           <span>Tags <span className="muted small">(separate with commas)</span></span>

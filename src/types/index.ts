@@ -102,3 +102,13 @@ export interface Restaurant extends RestaurantRow {
 
 /** Fields that can be filled in from Google or by hand when adding a place. */
 export type RestaurantDraft = Partial<Omit<RestaurantRow, 'id' | 'map_id' | 'created_by' | 'created_at' | 'updated_at'>>;
+
+/** Google's per-person price range for a place, e.g. { start: 10, end: 20, currency: 'USD' }. */
+export interface PriceHint {
+  start: number;
+  end: number | null; // null for "$100+"
+  currency: string;
+}
+
+/** A place picked from Google, before it's saved. price_hint is only used to pick a default price. */
+export type PlaceDraft = RestaurantDraft & { price_hint?: PriceHint | null };

@@ -1,5 +1,5 @@
 import { FOOD_TYPES } from './config';
-import type { RestaurantDraft } from '../types';
+import type { PlaceDraft, PriceHint, RestaurantDraft } from '../types';
 
 /**
  * Google Places helpers. Cost-saving rules:
@@ -10,7 +10,7 @@ import type { RestaurantDraft } from '../types';
 
 export const DETAIL_FIELDS = [
   'id', 'displayName', 'formattedAddress', 'location', 'addressComponents',
-  'nationalPhoneNumber', 'websiteURI', 'priceLevel', 'primaryType',
+  'nationalPhoneNumber', 'websiteURI', 'priceLevel', 'priceRange', 'primaryType',
 ];
 
 const PRICE: Record<string, number> = { FREE: 0, INEXPENSIVE: 1, MODERATE: 2, EXPENSIVE: 3, VERY_EXPENSIVE: 4 };
@@ -32,7 +32,21 @@ export function cuisineFromType(type: string | null | undefined): string | null 
   return null;
 }
 
-export function placeToDraft(p: google.maps.places.Place): RestaurantDraft {
+/** Google's per-person price range for a place (e.g. $10–20), if it has one. */
+function priceHint(p: google.maps.places.Place): PriceHint | null {
+  try {
+    const range = p.priceRange;
+    if (!range?.startPrice) return null;
+    const money = (m: google.maps.places.Money | null | undefined) => (m ? Number(m.units) + (m.nanos ?? 0) / 1e9 : null);
+    const start = money(range.startPrice);
+    if (start == null || Number.isNaN(start)) return null;
+    return { start, end: money(range.endPrice), currency: range.startPrice.currencyCode || 'USD' };
+  } catch {
+    return null;
+  }
+}
+
+export function placeToDraft(p: google.maps.places.Place): PlaceDraft {
   const comp = (type: string, short = false) => {
     const c = p.addressComponents?.find((x) => x.types.includes(type));
     return (short ? c?.shortText : c?.longText) ?? null;
@@ -50,6 +64,7 @@ export function placeToDraft(p: google.maps.places.Place): RestaurantDraft {
     website: p.websiteURI ?? null,
     price_level: p.priceLevel ? PRICE[p.priceLevel] ?? null : null,
     cuisine: cuisineFromType(p.primaryType),
+    price_hint: priceHint(p),
   };
 }
 
