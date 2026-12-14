@@ -15,6 +15,7 @@ import { BottomSheet } from '../components/BottomSheet';
 import { RestaurantPreview } from '../components/RestaurantPreview';
 import { NearbyList } from '../components/NearbyList';
 import { InstallPrompt } from '../components/InstallPrompt';
+import { ThemeToggle } from '../components/ThemeToggle';
 import type { Restaurant, RestaurantDraft } from '../types';
 
 // Remember where the map was when you switch tabs and come back.
@@ -68,6 +69,7 @@ export function MapPage() {
           setSheet(saved ? { kind: 'restaurant', id: saved.id } : { kind: 'google-place', draft });
         }} />
       </Map>
+      <ThemeToggle className="on-map" />
       <RecenterButton />
 
       <div className="map-top">

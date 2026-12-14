@@ -361,3 +361,14 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 
 .btn.danger-solid { background: var(--danger); color: #fff; }
 .small-logo { font-size: 2.6rem; }
+
+/* Light/dark toggle */
+.theme-toggle {
+  width: 48px; height: 48px; border-radius: 50%; border: none; display: grid; place-items: center;
+  background: var(--surface); color: var(--text); font-size: 1.35rem; box-shadow: var(--shadow); cursor: pointer; z-index: 6;
+}
+.theme-toggle:active { transform: scale(0.92); }
+.theme-toggle.on-map { position: absolute; right: 22px; bottom: 152px; }
+.theme-toggle.corner { position: fixed; top: calc(14px + var(--safe-top)); right: 14px; }
+.theme-icon { display: inline-block; animation: theme-spin 0.35s ease-out; }
+@keyframes theme-spin { from { transform: rotate(-90deg) scale(0.4); opacity: 0; } to { transform: none; opacity: 1; } }

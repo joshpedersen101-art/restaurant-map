@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { ThemeToggle } from '../components/ThemeToggle';
 
 type Mode = 'signin' | 'signup' | 'forgot';
 
@@ -58,6 +59,7 @@ export function LoginPage() {
 
   return (
     <div className="center-screen">
+      <ThemeToggle className="corner" />
       <div className="login">
         <div className="logo" aria-hidden>🍽️</div>
         <h1>Our Food Map</h1>
@@ -120,6 +122,7 @@ export function NewPasswordPage({ onDone }: { onDone: () => void }) {
 
   return (
     <div className="center-screen">
+      <ThemeToggle className="corner" />
       <div className="login">
         <div className="logo" aria-hidden>🔑</div>
         <h1>Choose a new password</h1>
