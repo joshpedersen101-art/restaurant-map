@@ -29,7 +29,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const isDark = theme === 'dark' || (theme === 'system' && systemDark);
   useEffect(() => {
     document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark ? '#1b1715' : '#e4572e');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', isDark ? '#1b1715' : '#4f7942');
   }, [isDark]);
 
   const setUnits = (u: Units) => {
