@@ -1,4 +1,4 @@
-import { HashRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { createHashRouter, Navigate, Route, RouterProvider, Routes, useLocation } from 'react-router-dom';
 import { APIProvider } from '@vis.gl/react-google-maps';
 import { config, missingConfig } from './lib/config';
 import { AppDataProvider, useAppData } from './hooks/useAppData';
@@ -19,6 +19,10 @@ import { SetupPage } from './pages/SetupPage';
 import * as api from './lib/api';
 import { useEffect, useState } from 'react';
 
+// One catch-all route; <Gate> decides what to show. (A "data router" is needed for the
+// "Discard changes?" prompt, which pauses navigation until you answer.)
+const router = createHashRouter([{ path: '*', element: <Gate /> }]);
+
 export default function App() {
   if (missingConfig.length) return <SetupPage />;
   return (
@@ -27,9 +31,7 @@ export default function App() {
         <AppDataProvider>
           <GeolocationProvider>
             <FiltersProvider>
-              <HashRouter>
-                <Gate />
-              </HashRouter>
+              <RouterProvider router={router} />
             </FiltersProvider>
           </GeolocationProvider>
         </AppDataProvider>

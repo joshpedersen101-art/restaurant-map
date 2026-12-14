@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMapsLibrary } from '@vis.gl/react-google-maps';
 import { Header } from '../components/Header';
 import { VisitFields, type VisitState } from '../components/VisitFields';
+import { UnsavedChangesPrompt } from '../components/UnsavedChangesPrompt';
 import { useAppData, useRestaurant } from '../hooks/useAppData';
 import * as api from '../lib/api';
 import { CUISINES } from '../lib/config';
@@ -34,6 +35,20 @@ export function RestaurantForm() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(!isEdit);
+  const formSnapshot = () =>
+    JSON.stringify({ draft, status, tagText, visit: { ...visitState, files: visitState.files.map((f) => `${f.name}:${f.size}`) } });
+  const [baseline, setBaseline] = useState<string | null>(null);
+  const leaving = useRef(false);
+  // Take the "nothing changed yet" snapshot once the form is filled in (and again after the address lookup).
+  const [rebase, setRebase] = useState(!isEdit);
+  useEffect(() => {
+    if (rebase) {
+      setBaseline(formSnapshot());
+      setRebase(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rebase]);
+  const dirty = baseline != null && !leaving.current && formSnapshot() !== baseline;
 
   // Editing: fill the form once the restaurant has loaded.
   useEffect(() => {
@@ -43,13 +58,17 @@ export function RestaurantForm() {
       setStatus(editing.status);
       setTagText(editing.tags.join(', '));
       setLoaded(true);
+      setRebase(true);
     }
   }, [isEdit, editing, loaded]);
 
   // Dropped pin: look up the address so rankings by city/country still work.
   useEffect(() => {
     if (!state.reverse || !geocoding || draft.lat == null || draft.lng == null) return;
-    reverseGeocode(geocoding, draft.lat, draft.lng).then((g) => setDraft((d) => ({ ...g, ...d, address: d.address ?? g.address })));
+    reverseGeocode(geocoding, draft.lat, draft.lng).then((g) => {
+      setDraft((d) => ({ ...g, ...d, address: d.address ?? g.address }));
+      if (!dirty) setRebase(true); // the address filling in by itself isn't a change you made
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [geocoding]);
 
@@ -82,11 +101,13 @@ export function RestaurantForm() {
       if (isEdit && id) {
         await api.updateRestaurant(id, payload);
         await refresh();
+        leaving.current = true;
         navigate(`/restaurant/${id}`, { replace: true });
       } else {
         if (payload.google_place_id) {
           const existing = await api.findByPlaceId(map.id, payload.google_place_id);
           if (existing) {
+            leaving.current = true;
             navigate(`/restaurant/${existing}`, { replace: true });
             return;
           }
@@ -97,6 +118,7 @@ export function RestaurantForm() {
           if (visitState.files.length) await api.uploadPhotos(map.id, row.id, visitId, visitState.files);
         }
         await refresh();
+        leaving.current = true;
         navigate(`/restaurant/${row.id}`, { replace: true });
       }
     } catch (err) {
@@ -108,6 +130,7 @@ export function RestaurantForm() {
   return (
     <div className="page">
       <Header title={isEdit ? 'Edit restaurant' : 'Add restaurant'} />
+      <UnsavedChangesPrompt when={dirty} what={isEdit ? 'changes' : 'new restaurant'} />
       <form className="content form" onSubmit={save}>
         <div className="segmented" role="radiogroup" aria-label="Status">
           <button type="button" role="radio" aria-checked={status === 'visited'} className={status === 'visited' ? 'on' : ''} onClick={() => setStatus('visited')}>🍽️ Been here</button>
