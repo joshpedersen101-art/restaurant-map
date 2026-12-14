@@ -4,10 +4,12 @@ import { useMapsLibrary } from '@vis.gl/react-google-maps';
 import { Header } from '../components/Header';
 import { VisitFields, type VisitState } from '../components/VisitFields';
 import { UnsavedChangesPrompt } from '../components/UnsavedChangesPrompt';
+import { RatingSlider } from '../components/Rating';
+import { myLatestVisit } from '../components/QuickRating';
 import { useAppData, useRestaurant } from '../hooks/useAppData';
 import * as api from '../lib/api';
 import { CUISINES } from '../lib/config';
-import { PRICE_LABELS, priceLabel, todayISO } from '../lib/format';
+import { formatDate, PRICE_LABELS, priceLabel, todayISO } from '../lib/format';
 import { reverseGeocode } from '../lib/places';
 import type { RestaurantDraft, Status } from '../types';
 
@@ -24,8 +26,7 @@ export function RestaurantForm() {
   const isEdit = !!id;
   const navigate = useNavigate();
   const location = useLocation();
-  const { map, refresh } = useAppData();
-  const { priceBreaks } = useAppData();
+  const { map, refresh, priceBreaks, userId } = useAppData();
   const geocoding = useMapsLibrary('geocoding');
   const state = (location.state ?? {}) as { draft?: RestaurantDraft; reverse?: boolean };
 
@@ -33,11 +34,14 @@ export function RestaurantForm() {
   const [status, setStatus] = useState<Status>('visited');
   const [visitState, setVisitState] = useState<VisitState>(emptyVisit);
   const [tagText, setTagText] = useState('');
+  // Editing: your rating from your most recent visit (null if you haven't rated it).
+  const myVisit = isEdit && editing ? myLatestVisit(editing, userId) : null;
+  const [myRating, setMyRating] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(!isEdit);
   const formSnapshot = () =>
-    JSON.stringify({ draft, status, tagText, visit: { ...visitState, files: visitState.files.map((f) => `${f.name}:${f.size}`) } });
+    JSON.stringify({ draft, status, tagText, myRating, visit: { ...visitState, files: visitState.files.map((f) => `${f.name}:${f.size}`) } });
   const [baseline, setBaseline] = useState<string | null>(null);
   const leaving = useRef(false);
   // Take the "nothing changed yet" snapshot once the form is filled in (and again after the address lookup).
@@ -58,6 +62,7 @@ export function RestaurantForm() {
       setDraft(rest);
       setStatus(editing.status);
       setTagText(editing.tags.join(', '));
+      setMyRating(myLatestVisit(editing, userId)?.overall_rating ?? null);
       setLoaded(true);
       setRebase(true);
     }
@@ -101,6 +106,7 @@ export function RestaurantForm() {
     try {
       if (isEdit && id) {
         await api.updateRestaurant(id, payload);
+        if (myVisit && myRating != null && myRating !== myVisit.overall_rating) await api.updateVisitRating(myVisit.id, myRating);
         await refresh();
         leaving.current = true;
         navigate(`/restaurant/${id}`, { replace: true });
@@ -185,6 +191,19 @@ export function RestaurantForm() {
           <input type="checkbox" checked={!!draft.is_favorite} onChange={(e) => set({ is_favorite: e.target.checked })} />
           <span>❤️ Favorite</span>
         </label>
+
+        {isEdit && status === 'visited' && (
+          <>
+            {myVisit && myRating != null ? (
+              <>
+                <RatingSlider value={myRating} onChange={setMyRating} label="Your rating" />
+                <p className="muted small">From your visit on {formatDate(myVisit.visit_date)}. The combined score updates by itself.</p>
+              </>
+            ) : (
+              <p className="muted small">You haven't rated this place yet. Use “Add visit” on the restaurant page to rate it.</p>
+            )}
+          </>
+        )}
 
         {!isEdit && status === 'visited' && (
           <>
