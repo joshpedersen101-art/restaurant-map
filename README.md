@@ -61,18 +61,18 @@ You'll set up three free accounts: **Supabase** (stores your data), **Google Clo
 
 ### Step 3: GitHub (hosting)
 
-1. In your repository, go to **Settings** → **Secrets and variables** → **Actions** → **New repository secret**. Add these (name exactly as written). The Supabase address and public key are already built into the app (`src/lib/config.ts`), so they don't need secrets:
+The Supabase address/public key and the Google browser key are already built into the app (`src/lib/config.ts`), so no secrets are needed. (Secrets named `VITE_…` still override them if you ever add them.)
 
-   | Name | Value |
-   |---|---|
-   | `VITE_GOOGLE_MAPS_API_KEY` | your Google API key |
-   | `VITE_GOOGLE_MAP_ID` | your Map ID (optional; skip if you didn't make one) |
-
-2. **Settings** → **Pages** → **Build and deployment** → **Source:** choose **GitHub Actions**.
-3. Go to the **Actions** tab → click **Deploy to GitHub Pages** → **Run workflow** → **Run workflow**. Wait for the green ✓ (about 1–2 minutes).
-4. Your app is now live at **`https://YOUR-GITHUB-USERNAME.github.io/YOUR-REPO-NAME/`**
+1. **Settings** → **Pages** → **Build and deployment** → **Source:** choose **GitHub Actions**.
+2. Go to the **Actions** tab → click **Deploy to GitHub Pages** → **Run workflow** → **Run workflow**. Wait for the green ✓ (about 1–2 minutes).
+3. Your app is now live at **`https://YOUR-GITHUB-USERNAME.github.io/YOUR-REPO-NAME/`**
 
 From now on, every change pushed to `main` automatically updates the app. A second workflow, **Keep Supabase awake**, runs every 3 days so your free database never pauses.
+
+### Billing safety (already set up on this project)
+
+- **Daily limits** on every map service, set low enough that a full month at the maximum stays inside Google's free amount.
+- **$1 budget with automatic shut-off:** a budget named *Food Map $1 cap* sends updates to a small Cloud Function (`billing-cap`). If spending this month ever reaches $1, it **turns off billing for the project**, which stops the map until you turn billing back on (Google Cloud → Billing → *Link a billing account*). Google's spending data can lag a few hours, so in the worst case it might go a little over $1 before shutting off. Google also emails you at 50%, 90% and 100%.
 
 ### Step 4: Install on both phones
 
