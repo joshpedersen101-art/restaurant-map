@@ -9,7 +9,7 @@ It's a **web app that installs to your home screen** (a "PWA"), so it works on i
 - 🔍 Search any restaurant in the world (Google Places), or see "restaurants near me".
 - 📌 Long-press the map to drop a pin for food trucks or places Google doesn't know.
 - 👆 Tap a restaurant icon on Google's map to add it straight away.
-- ⭐ Each of you rates separately (1–10, quarter points like 7.25), with optional food / service / atmosphere / value stars.
+- ⭐ Each of you rates separately (1–10, quarter points like 7.25). One visit holds both of your ratings, and you can rate a place without logging a visit, with optional food / service / atmosphere / value stars.
 - 📝 Notes, dishes ("would order again"), photos, and multiple visits per place.
 - 🏆 Rankings: "Our top 10 burgers in Utah", switchable between mine, hers and combined.
 - 📊 Stats, ❤️ favorites, 🔖 want-to-try list, filters, dark mode, miles/km.

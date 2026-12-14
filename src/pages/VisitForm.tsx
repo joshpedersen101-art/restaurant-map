@@ -1,50 +1,54 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Header } from '../components/Header';
-import { VisitFields, type VisitState } from '../components/VisitFields';
+import { emptyVisit, VisitFields, visitSnapshot, type VisitState } from '../components/VisitFields';
 import { useAppData, useRestaurant } from '../hooks/useAppData';
 import * as api from '../lib/api';
-import { emptyVisit } from './RestaurantForm';
 import { UnsavedChangesPrompt } from '../components/UnsavedChangesPrompt';
 
-/** Add a new visit (your own rating) or edit one of yours. */
+/** Add a visit (one meal out, with everyone's ratings) or edit one. Anyone on the map can edit any visit. */
 export function VisitForm() {
   const { id, visitId } = useParams();
   const r = useRestaurant(id);
   const { map, refresh, userId } = useAppData();
   const navigate = useNavigate();
-  const [state, setState] = useState<VisitState>(emptyVisit);
+  const [state, setState] = useState<VisitState>(() => emptyVisit(userId));
   const [loaded, setLoaded] = useState(!visitId);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const existing = r?.visits.find((v) => v.id === visitId);
-  const [baseline, setBaseline] = useState<string | null>(() => (visitId ? null : snapshot(emptyVisit())));
+  const [baseline, setBaseline] = useState<string | null>(() => (visitId ? null : visitSnapshot(emptyVisit(userId))));
   const leaving = useRef(false);
-  const dirty = baseline != null && !leaving.current && snapshot(state) !== baseline;
+  const dirty = baseline != null && !leaving.current && visitSnapshot(state) !== baseline;
 
   useEffect(() => {
     if (existing && !loaded) {
-      const { visit_date, overall_rating, food_rating, service_rating, atmosphere_rating, value_rating, notes, dishes } = existing;
+      const ratings: api.RatingDrafts = {};
+      for (const x of existing.ratings) {
+        const { overall_rating, food_rating, service_rating, atmosphere_rating, value_rating, notes } = x;
+        ratings[x.user_id] = { overall_rating, food_rating, service_rating, atmosphere_rating, value_rating, notes: notes ?? '' };
+      }
       const loadedState: VisitState = {
-        visit: { visit_date, overall_rating, food_rating, service_rating, atmosphere_rating, value_rating, notes },
-        dishes: dishes.map(({ name, rating, would_order_again }) => ({ name, rating, would_order_again })),
+        visit_date: existing.visit_date,
+        ratings,
+        dishes: existing.dishes.map(({ name, rating, would_order_again }) => ({ name, rating, would_order_again })),
         files: [],
       };
       setState(loadedState);
-      setBaseline(snapshot(loadedState));
+      setBaseline(visitSnapshot(loadedState));
       setLoaded(true);
     }
   }, [existing, loaded]);
 
   if (!r || !map) return <div className="page"><Header title="Visit" /><div className="content muted">Loading…</div></div>;
-  if (existing && existing.user_id !== userId) return <div className="page"><Header title="Visit" /><div className="content">You can only edit your own ratings.</div></div>;
+  if (visitId && !existing && loaded) return <div className="page"><Header title="Visit" /><div className="content">This visit was deleted.</div></div>;
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setError(null);
     try {
-      const vid = await api.saveVisit(r.id, state.visit, state.dishes, visitId);
+      const vid = await api.saveVisit(r.id, state.visit_date, state.ratings, state.dishes, visitId);
       if (state.files.length) await api.uploadPhotos(map.id, r.id, vid, state.files);
       if (r.status === 'want_to_try') await api.updateRestaurant(r.id, { status: 'visited' });
       await refresh();
@@ -57,7 +61,7 @@ export function VisitForm() {
   };
 
   const remove = async () => {
-    if (!visitId || !confirm('Delete this visit?')) return;
+    if (!visitId || !confirm('Delete this visit and the ratings in it?')) return;
     await api.deleteVisit(visitId);
     await refresh();
     leaving.current = true;
@@ -78,9 +82,4 @@ export function VisitForm() {
       </form>
     </div>
   );
-}
-
-/** Compare forms by content (photos by name/size, since File objects differ each time). */
-function snapshot(v: VisitState) {
-  return JSON.stringify({ ...v, files: v.files.map((f) => `${f.name}:${f.size}`) });
 }

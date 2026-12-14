@@ -11,17 +11,17 @@ import * as api from '../lib/api';
 import { config } from '../lib/config';
 import { cuisineEmoji } from '../lib/cuisine';
 import { directionsUrl, formatDate, formatRating } from '../lib/format';
-import type { Visit } from '../types';
+import type { Photo, Rating, Visit } from '../types';
 
 export function RestaurantDetail() {
   const { id } = useParams();
   const r = useRestaurant(id);
-  const { userId, partner, nameOf, refresh, dataLoading } = useAppData();
+  const { userId, members, nameOf, refresh, dataLoading } = useAppData();
   const { isDark } = useSettings();
   const formatPrice = useFormatPrice();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
-  const [rating, setRating] = useState(false);
+  const [ratingFor, setRatingFor] = useState<string | null>(null);
 
   if (!r) {
     return (
@@ -32,8 +32,18 @@ export function RestaurantDetail() {
     );
   }
 
-  const mine = userId ? r.ratingByUser[userId] : undefined;
-  const hers = partner ? r.ratingByUser[partner.id] : undefined;
+  const people = [...members].sort((a, b) => (a.id === userId ? -1 : b.id === userId ? 1 : 0));
+  const toggleRating = (uid: string) => setRatingFor((cur) => (cur === uid ? null : uid));
+  // Timeline: visits and ratings-without-a-visit, newest first.
+  const timeline = [
+    ...r.visits.map((v) => ({ kind: 'visit' as const, date: v.visit_date, at: v.created_at, v })),
+    ...r.ratings.filter((x) => !x.visit_id).map((x) => ({ kind: 'rating' as const, date: x.date, at: x.created_at, x })),
+  ].sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
+  const removeRating = async (id: string) => {
+    if (!confirm('Delete this rating?')) return;
+    await api.deleteRating(id);
+    await refresh();
+  };
 
   const toggleFavorite = async () => {
     await api.updateRestaurant(r.id, { is_favorite: !r.is_favorite });
@@ -93,15 +103,21 @@ export function RestaurantDetail() {
 
         {r.status === 'visited' && (
           <div className="ratings-row">
-            <button className="rating-cell tappable" onClick={() => setRating((o) => !o)} aria-expanded={rating} aria-label="Change your rating">
-              <RatingBadge value={mine} size="lg" label="Your rating" /><span>You <span className="edit-hint" aria-hidden>✎</span></span>
-            </button>
-            {partner && <div className="rating-cell"><RatingBadge value={hers} size="lg" label={`${partner.display_name}'s rating`} /><span>{partner.display_name}</span></div>}
+            {people.map((p) => (
+              <button key={p.id} className={`rating-cell tappable ${ratingFor === p.id ? 'on' : ''}`} onClick={() => toggleRating(p.id)} aria-expanded={ratingFor === p.id} aria-label={`Change ${nameOf(p.id)}'s rating`}>
+                <RatingBadge value={r.ratingByUser[p.id]} size="lg" label={`${nameOf(p.id)}'s rating`} />
+                <span className="cell-name">{nameOf(p.id)} <span className="edit-hint" aria-hidden>✎</span></span>
+              </button>
+            ))}
             <div className="rating-cell"><RatingBadge value={r.combinedRating} size="lg" label="Combined rating" /><span>Combined</span></div>
           </div>
         )}
-        {r.status === 'visited' && rating && <QuickRating r={r} onClose={() => setRating(false)} />}
-        {r.visits.length > 1 && <p className="muted small center">All-time average {formatRating(r.averageRating)} over {r.visits.length} visits</p>}
+        {r.status === 'visited' && ratingFor && <QuickRating key={ratingFor} r={r} forUser={ratingFor} onClose={() => setRatingFor(null)} />}
+        {r.ratings.length > 1 && (
+          <p className="muted small center">
+            All-time average {formatRating(r.averageRating)} from {r.ratings.length} ratings · {r.visits.length} visit{r.visits.length === 1 ? '' : 's'}
+          </p>
+        )}
 
         <div className="action-grid">
           <Link className="action" to={`/restaurant/${r.id}/visit`}><span>➕</span>Add visit</Link>
@@ -129,10 +145,25 @@ export function RestaurantDetail() {
           </Map>
         </div>
 
-        <h2 className="section-title">Visits</h2>
-        {r.visits.length === 0 && <p className="muted">No visits yet. Tap “Add visit” after you eat here.</p>}
+        <h2 className="section-title">Visits & ratings</h2>
+        {timeline.length === 0 && <p className="muted">No visits yet. Tap “Add visit” after you eat here.</p>}
         <ol className="timeline">
-          {r.visits.map((v) => <VisitCard key={v.id} v={v} who={nameOf(v.user_id)} canEdit={v.user_id === userId} restaurantId={r.id} photos={r.photos.filter((p) => p.visit_id === v.id)} />)}
+          {timeline.map((t) =>
+            t.kind === 'visit' ? (
+              <VisitCard key={t.v.id} v={t.v} restaurantId={r.id} photos={r.photos.filter((p) => p.visit_id === t.v.id)} />
+            ) : (
+              <li key={t.x.id} className="card visit rating-only">
+                <div className="visit-head">
+                  <div className="grow">
+                    <b>⭐ Rating</b>
+                    <div className="muted small">{formatDate(t.x.date)} · not a visit</div>
+                  </div>
+                  <button className="link-btn" onClick={() => removeRating(t.x.id)}>Delete</button>
+                </div>
+                <PersonRating x={t.x} />
+              </li>
+            ),
+          )}
         </ol>
 
         <p className="muted small center">Added by {nameOf(r.created_by)} on {formatDate(r.created_at)}</p>
@@ -145,22 +176,34 @@ export function RestaurantDetail() {
   );
 }
 
-function VisitCard({ v, who, canEdit, restaurantId, photos }: { v: Visit; who: string; canEdit: boolean; restaurantId: string; photos: import('../types').Photo[] }) {
+function PersonRating({ x }: { x: Rating }) {
+  const { nameOf } = useAppData();
+  return (
+    <div className="person-rating">
+      <div className="person-rating-head">
+        <RatingBadge value={x.overall_rating} />
+        <b>{nameOf(x.user_id)}</b>
+      </div>
+      <SubRatingDisplay label="Food" value={x.food_rating} />
+      <SubRatingDisplay label="Service" value={x.service_rating} />
+      <SubRatingDisplay label="Atmosphere" value={x.atmosphere_rating} />
+      <SubRatingDisplay label="Value" value={x.value_rating} />
+      {x.notes && <p className="notes">{x.notes}</p>}
+    </div>
+  );
+}
+
+function VisitCard({ v, restaurantId, photos }: { v: Visit; restaurantId: string; photos: Photo[] }) {
   return (
     <li className="card visit">
       <div className="visit-head">
-        <RatingBadge value={v.overall_rating} />
         <div className="grow">
-          <b>{who}</b>
-          <div className="muted small">{formatDate(v.visit_date)}</div>
+          <b>🍽️ Visit · {formatDate(v.visit_date)}</b>
         </div>
-        {canEdit && <Link className="link-btn" to={`/restaurant/${restaurantId}/visit/${v.id}`}>Edit</Link>}
+        <Link className="link-btn" to={`/restaurant/${restaurantId}/visit/${v.id}`}>Edit</Link>
       </div>
-      <SubRatingDisplay label="Food" value={v.food_rating} />
-      <SubRatingDisplay label="Service" value={v.service_rating} />
-      <SubRatingDisplay label="Atmosphere" value={v.atmosphere_rating} />
-      <SubRatingDisplay label="Value" value={v.value_rating} />
-      {v.notes && <p className="notes">{v.notes}</p>}
+      {v.ratings.length === 0 && <p className="muted small">No ratings on this visit yet. Tap Edit to add them.</p>}
+      {v.ratings.map((x) => <PersonRating key={x.id} x={x} />)}
       {v.dishes.length > 0 && (
         <ul className="dishes">
           {v.dishes.map((d) => (

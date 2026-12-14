@@ -10,6 +10,7 @@ export function StatsPage() {
   const s = useMemo(() => {
     const visited = restaurants.filter((r) => r.status === 'visited');
     const visits = restaurants.flatMap((r) => r.visits);
+    const ratings = restaurants.flatMap((r) => r.ratings);
     const count = (xs: (string | null)[]) => {
       const m = new Map<string, number>();
       for (const x of xs) if (x) m.set(x, (m.get(x) ?? 0) + 1);
@@ -32,8 +33,8 @@ export function StatsPage() {
       countries: new Set(visited.map((r) => r.country).filter(Boolean)).size,
       topCuisine: cuisines[0]?.[0] ?? '–',
       cuisines: cuisines.slice(0, 6),
-      myAvg: avg(visits.filter((v) => v.user_id === userId).map((v) => v.overall_rating)),
-      herAvg: partner ? avg(visits.filter((v) => v.user_id === partner.id).map((v) => v.overall_rating)) : null,
+      myAvg: avg(ratings.filter((x) => x.user_id === userId).map((x) => x.overall_rating)),
+      herAvg: partner ? avg(ratings.filter((x) => x.user_id === partner.id).map((x) => x.overall_rating)) : null,
       favorites: restaurants.filter((r) => r.is_favorite).length,
       months,
       maxMonth: Math.max(1, ...months.map((m) => m.n)),

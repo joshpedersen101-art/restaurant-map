@@ -118,6 +118,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       .channel(`map-${mapId}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'restaurants', filter: `map_id=eq.${mapId}` }, bump)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'visits' }, bump)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'ratings' }, bump)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'dishes' }, bump)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'photos' }, bump)
       .subscribe();

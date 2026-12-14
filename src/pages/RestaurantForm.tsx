@@ -2,22 +2,16 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMapsLibrary } from '@vis.gl/react-google-maps';
 import { Header } from '../components/Header';
-import { VisitFields, type VisitState } from '../components/VisitFields';
+import { emptyVisit, VisitFields, type VisitState } from '../components/VisitFields';
 import { UnsavedChangesPrompt } from '../components/UnsavedChangesPrompt';
 import { RatingSlider } from '../components/Rating';
-import { myLatestVisit } from '../components/QuickRating';
+import { defaultRating } from '../components/RatingFields';
 import { useAppData, useRestaurant } from '../hooks/useAppData';
 import * as api from '../lib/api';
 import { CUISINES } from '../lib/config';
-import { formatDate, PRICE_LABELS, priceLabel, todayISO } from '../lib/format';
+import { formatDate, PRICE_LABELS, priceLabel } from '../lib/format';
 import { reverseGeocode } from '../lib/places';
 import type { RestaurantDraft, Status } from '../types';
-
-export const emptyVisit = (): VisitState => ({
-  visit: { visit_date: todayISO(), overall_rating: 7, food_rating: null, service_rating: null, atmosphere_rating: null, value_rating: null, notes: '' },
-  dishes: [],
-  files: [],
-});
 
 /** Add a new restaurant (with your first visit) or edit an existing one's details. */
 export function RestaurantForm() {
@@ -26,22 +20,22 @@ export function RestaurantForm() {
   const isEdit = !!id;
   const navigate = useNavigate();
   const location = useLocation();
-  const { map, refresh, priceBreaks, userId } = useAppData();
+  const { map, refresh, priceBreaks, userId, members, nameOf } = useAppData();
   const geocoding = useMapsLibrary('geocoding');
   const state = (location.state ?? {}) as { draft?: RestaurantDraft; reverse?: boolean };
 
   const [draft, setDraft] = useState<RestaurantDraft>(() => state.draft ?? {});
   const [status, setStatus] = useState<Status>('visited');
-  const [visitState, setVisitState] = useState<VisitState>(emptyVisit);
+  const [visitState, setVisitState] = useState<VisitState>(() => emptyVisit(userId));
+  const [asVisit, setAsVisit] = useState(true);
   const [tagText, setTagText] = useState('');
-  // Editing: your rating from your most recent visit (null if you haven't rated it).
-  const myVisit = isEdit && editing ? myLatestVisit(editing, userId) : null;
-  const [myRating, setMyRating] = useState<number | null>(null);
+  // Editing: everyone's current score (their latest rating), keyed by user id; null = not rated.
+  const [scores, setScores] = useState<Record<string, number | null>>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(!isEdit);
   const formSnapshot = () =>
-    JSON.stringify({ draft, status, tagText, myRating, visit: { ...visitState, files: visitState.files.map((f) => `${f.name}:${f.size}`) } });
+    JSON.stringify({ draft, status, tagText, asVisit, scores, visit: { ...visitState, files: visitState.files.map((f) => `${f.name}:${f.size}`) } });
   const [baseline, setBaseline] = useState<string | null>(null);
   const leaving = useRef(false);
   // Take the "nothing changed yet" snapshot once the form is filled in (and again after the address lookup).
@@ -58,11 +52,11 @@ export function RestaurantForm() {
   // Editing: fill the form once the restaurant has loaded.
   useEffect(() => {
     if (isEdit && editing && !loaded) {
-      const { visits: _v, photos: _p, ratingByUser: _r, combinedRating: _c, averageRating: _a, lastVisitDate: _l, id: _id, map_id: _m, created_by: _cb, created_at: _ca, updated_at: _ua, ...rest } = editing;
+      const { visits: _v, ratings: _rt, latestByUser: _lb, photos: _p, ratingByUser: _r, combinedRating: _c, averageRating: _a, lastVisitDate: _l, id: _id, map_id: _m, created_by: _cb, created_at: _ca, updated_at: _ua, ...rest } = editing;
       setDraft(rest);
       setStatus(editing.status);
       setTagText(editing.tags.join(', '));
-      setMyRating(myLatestVisit(editing, userId)?.overall_rating ?? null);
+      setScores(Object.fromEntries(members.map((m) => [m.id, editing.latestByUser[m.id]?.overall_rating ?? null])));
       setLoaded(true);
       setRebase(true);
     }
@@ -106,7 +100,17 @@ export function RestaurantForm() {
     try {
       if (isEdit && id) {
         await api.updateRestaurant(id, payload);
-        if (myVisit && myRating != null && myRating !== myVisit.overall_rating) await api.updateVisitRating(myVisit.id, myRating);
+        // Changed scores update that person's latest rating; new ones are saved without counting a visit.
+        if (editing) {
+          const fresh: api.RatingDrafts = {};
+          for (const [uid, score] of Object.entries(scores)) {
+            const current = editing.latestByUser[uid];
+            if (score == null) continue;
+            if (current && score !== current.overall_rating) await api.updateRating(current.id, { overall_rating: score });
+            if (!current) fresh[uid] = { ...defaultRating(), overall_rating: score, notes: null };
+          }
+          await api.addRatings(id, fresh);
+        }
         await refresh();
         leaving.current = true;
         navigate(`/restaurant/${id}`, { replace: true });
@@ -121,8 +125,13 @@ export function RestaurantForm() {
         }
         const row = await api.createRestaurant(map.id, payload);
         if (status === 'visited') {
-          const visitId = await api.saveVisit(row.id, visitState.visit, visitState.dishes);
-          if (visitState.files.length) await api.uploadPhotos(map.id, row.id, visitId, visitState.files);
+          if (asVisit) {
+            const visitId = await api.saveVisit(row.id, visitState.visit_date, visitState.ratings, visitState.dishes);
+            if (visitState.files.length) await api.uploadPhotos(map.id, row.id, visitId, visitState.files);
+          } else {
+            await api.addRatings(row.id, visitState.ratings);
+            if (visitState.files.length) await api.uploadPhotos(map.id, row.id, null, visitState.files);
+          }
         }
         await refresh();
         leaving.current = true;
@@ -192,23 +201,39 @@ export function RestaurantForm() {
           <span>❤️ Favorite</span>
         </label>
 
-        {isEdit && status === 'visited' && (
+        {isEdit && editing && status === 'visited' && (
           <>
-            {myVisit && myRating != null ? (
-              <>
-                <RatingSlider value={myRating} onChange={setMyRating} label="Your rating" />
-                <p className="muted small">From your visit on {formatDate(myVisit.visit_date)}. The combined score updates by itself.</p>
-              </>
-            ) : (
-              <p className="muted small">You haven't rated this place yet. Use “Add visit” on the restaurant page to rate it.</p>
-            )}
+            <h2 className="section-title">Ratings</h2>
+            {[...members].sort((a, b) => (a.id === userId ? -1 : b.id === userId ? 1 : 0)).map((m) => {
+              const score = scores[m.id] ?? null;
+              const current = editing.latestByUser[m.id];
+              const whose = m.id === userId ? 'Your' : `${nameOf(m.id)}'s`;
+              return score != null ? (
+                <div key={m.id} className="edit-score">
+                  <RatingSlider value={score} onChange={(v) => setScores({ ...scores, [m.id]: v })} label={`${whose} rating`} />
+                  <p className="muted small">
+                    {current
+                      ? current.visit_id ? `From the visit on ${formatDate(current.date)}.` : `Rated on ${formatDate(current.date)} (not a visit).`
+                      : 'New rating. Won\'t count as a visit.'}
+                  </p>
+                </div>
+              ) : (
+                <button key={m.id} type="button" className="add-rating" onClick={() => setScores({ ...scores, [m.id]: 7 })}>➕ Add {whose.toLowerCase() === 'your' ? 'your' : whose} rating</button>
+              );
+            })}
+            <p className="muted small">The combined score is worked out from these. To log a meal with dishes and photos, use “Add visit” on the restaurant page.</p>
           </>
         )}
 
         {!isEdit && status === 'visited' && (
           <>
-            <h2 className="section-title">Your visit</h2>
-            <VisitFields value={visitState} onChange={setVisitState} restaurantName={draft.name ?? ''} />
+            <h2 className="section-title">{asVisit ? 'Your visit' : 'Ratings'}</h2>
+            <label className="toggle">
+              <input type="checkbox" checked={asVisit} onChange={(e) => setAsVisit(e.target.checked)} />
+              <span>🗓️ Log this as a visit</span>
+            </label>
+            <p className="muted small toggle-hint">{asVisit ? 'Counts toward your visit stats. One visit can hold both of your ratings.' : 'Just rating it. This won\'t count as a visit.'}</p>
+            <VisitFields value={visitState} onChange={setVisitState} restaurantName={draft.name ?? ''} asVisit={asVisit} />
           </>
         )}
 

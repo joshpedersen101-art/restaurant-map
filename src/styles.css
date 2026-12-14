@@ -214,7 +214,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .preview-photo.emoji { display: grid; place-items: center; font-size: 2.2rem; }
 .preview-info { flex: 1; min-width: 0; }
 .preview-info h2 { margin: 0 0 2px; }
-.preview-ratings { display: flex; gap: 16px; margin: 12px 0 0; font-size: 0.95rem; }
+.preview-ratings { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 12px 0 0; font-size: 0.95rem; }
 .preview-notes { font-style: italic; color: var(--muted); margin: 10px 0; }
 .preview .row { margin-top: 14px; }
 
@@ -390,3 +390,26 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .quick-rating { margin: 12px 0; display: flex; flex-direction: column; gap: 10px; animation: quick-in 0.18s ease-out; }
 .quick-rating p { margin: 0; }
 @keyframes quick-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+/* Shared visits: a rating per person */
+.ratings-editor { display: flex; flex-direction: column; gap: 12px; }
+.rating-block { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); }
+.rating-block .rating-slider { background: var(--surface); }
+.rating-block-head { display: flex; justify-content: space-between; align-items: center; }
+.rating-block-head .link-btn { padding: 0; color: var(--muted); font-weight: 500; }
+.add-rating {
+  width: 100%; padding: 14px; border-radius: var(--radius); border: 2px dashed var(--border); background: transparent;
+  color: var(--accent); font: inherit; font-weight: 600; cursor: pointer; text-align: left;
+}
+.edit-score { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.edit-score p { margin: 0; }
+.toggle-hint { margin: -6px 0 4px; }
+.ratings-row { flex-wrap: wrap; gap: 10px 4px; }
+.rating-cell { min-width: 72px; max-width: 110px; }
+.cell-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rating-cell.tappable.on .rating-badge { box-shadow: 0 0 0 3px var(--accent); }
+.rating-link.on { color: var(--accent); }
+.person-rating { padding: 8px 0; border-top: 1px solid var(--border); }
+.person-rating:first-of-type { border-top: none; }
+.person-rating-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+.rating-only .person-rating { border-top: none; padding-top: 4px; }

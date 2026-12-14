@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 import { compressImage } from './image';
-import type { FoodMap, Photo, Profile, Restaurant, RestaurantDraft, RestaurantRow, Visit } from '../types';
+import type { Dish, FoodMap, Photo, Profile, Rating, Restaurant, RestaurantDraft, RestaurantRow, Visit } from '../types';
 
 function check<T>(res: { data: T; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -44,27 +44,41 @@ export async function updateDisplayName(userId: string, display_name: string) {
 
 // ---------- restaurants ----------
 
-const SELECT_ALL = '*, visits(*, dishes(*)), photos(*)';
+const SELECT_ALL = '*, visits(*, dishes(*)), ratings(*), photos(*)';
 
-type RawRestaurant = RestaurantRow & { visits: Visit[]; photos: Photo[] };
+type RawVisit = Omit<Visit, 'ratings' | 'dishes'> & { dishes: Dish[] | null };
+type RawRating = Omit<Rating, 'date'>;
+type RawRestaurant = RestaurantRow & { visits: RawVisit[] | null; ratings: RawRating[] | null; photos: Photo[] | null };
+
+const num = (x: unknown) => (x == null ? null : Number(x));
 
 export function enrich(raw: RawRestaurant): Restaurant {
-  const visits = [...(raw.visits ?? [])]
-    .map((v) => ({ ...v, overall_rating: Number(v.overall_rating), dishes: (v.dishes ?? []).map((d) => ({ ...d, rating: d.rating == null ? null : Number(d.rating) })) }))
+  const visitDate = new Map((raw.visits ?? []).map((v) => [v.id, v.visit_date]));
+  const ratings: Rating[] = (raw.ratings ?? [])
+    .map((x) => ({ ...x, overall_rating: Number(x.overall_rating), date: (x.visit_id && visitDate.get(x.visit_id)) || x.rated_on }))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.updated_at.localeCompare(a.updated_at));
+  const visits: Visit[] = (raw.visits ?? [])
+    .map((v) => ({
+      ...v,
+      dishes: (v.dishes ?? []).map((d) => ({ ...d, rating: num(d.rating) })),
+      ratings: ratings.filter((x) => x.visit_id === v.id),
+    }))
     .sort((a, b) => b.visit_date.localeCompare(a.visit_date) || b.created_at.localeCompare(a.created_at));
   const photos = [...(raw.photos ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at));
-  const ratingByUser: Record<string, number> = {};
-  for (const v of visits) if (!(v.user_id in ratingByUser)) ratingByUser[v.user_id] = v.overall_rating;
-  const latest = Object.values(ratingByUser);
+  const latestByUser: Record<string, Rating> = {};
+  for (const x of ratings) if (!(x.user_id in latestByUser)) latestByUser[x.user_id] = x;
+  const ratingByUser = Object.fromEntries(Object.entries(latestByUser).map(([k, x]) => [k, x.overall_rating]));
   const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
   return {
     ...raw,
     tags: raw.tags ?? [],
     visits,
+    ratings,
     photos,
+    latestByUser,
     ratingByUser,
-    combinedRating: avg(latest),
-    averageRating: avg(visits.map((v) => v.overall_rating)),
+    combinedRating: avg(Object.values(ratingByUser)),
+    averageRating: avg(ratings.map((x) => x.overall_rating)),
     lastVisitDate: visits[0]?.visit_date ?? null,
   };
 }
@@ -92,30 +106,54 @@ export async function deleteRestaurant(r: Restaurant) {
   check(await supabase.from('restaurants').delete().eq('id', r.id));
 }
 
-// ---------- visits & dishes ----------
+// ---------- visits, ratings & dishes ----------
 
-export type VisitInput = Pick<Visit, 'visit_date' | 'overall_rating' | 'food_rating' | 'service_rating' | 'atmosphere_rating' | 'value_rating' | 'notes'>;
+export type RatingInput = Pick<Rating, 'overall_rating' | 'food_rating' | 'service_rating' | 'atmosphere_rating' | 'value_rating' | 'notes'>;
+/** Ratings being entered, keyed by whose rating it is (null = that person isn't rating). */
+export type RatingDrafts = Record<string, RatingInput | null>;
 export type DishInput = { name: string; rating: number | null; would_order_again: boolean | null };
 
-export async function saveVisit(restaurantId: string, visit: VisitInput, dishes: DishInput[], visitId?: string): Promise<string> {
+const cleanRating = (d: RatingInput): RatingInput => ({ ...d, notes: d.notes?.trim() ? d.notes.trim() : null });
+
+/** Save a shared visit: its date and dishes, plus a rating for each person who's rating it. */
+export async function saveVisit(restaurantId: string, visitDate: string, ratings: RatingDrafts, dishes: DishInput[], visitId?: string): Promise<string> {
   let id = visitId;
   if (id) {
-    check(await supabase.from('visits').update(visit).eq('id', id));
+    check(await supabase.from('visits').update({ visit_date: visitDate }).eq('id', id));
     check(await supabase.from('dishes').delete().eq('visit_id', id));
   } else {
-    const row = check(await supabase.from('visits').insert({ ...visit, restaurant_id: restaurantId }).select('id').single());
+    const row = check(await supabase.from('visits').insert({ visit_date: visitDate, restaurant_id: restaurantId }).select('id').single());
     id = (row as { id: string }).id;
   }
+  const keep = Object.entries(ratings).filter(([, d]) => d) as [string, RatingInput][];
+  const drop = Object.entries(ratings).filter(([, d]) => !d).map(([uid]) => uid);
+  if (keep.length) {
+    check(await supabase.from('ratings').upsert(
+      keep.map(([uid, d]) => ({ ...cleanRating(d), restaurant_id: restaurantId, visit_id: id, user_id: uid, rated_on: visitDate })),
+      { onConflict: 'visit_id,user_id' },
+    ));
+  }
+  if (drop.length && visitId) check(await supabase.from('ratings').delete().eq('visit_id', id).in('user_id', drop));
   const clean = dishes.filter((d) => d.name.trim());
   if (clean.length) check(await supabase.from('dishes').insert(clean.map((d) => ({ ...d, name: d.name.trim(), visit_id: id }))));
   return id!;
 }
 
-/** Change just the overall rating on one of your visits. */
-export async function updateVisitRating(id: string, overall_rating: number) {
-  check(await supabase.from('visits').update({ overall_rating }).eq('id', id));
+/** Ratings that don't count as a visit. */
+export async function addRatings(restaurantId: string, ratings: RatingDrafts) {
+  const rows = Object.entries(ratings).filter(([, d]) => d).map(([uid, d]) => ({ ...cleanRating(d!), restaurant_id: restaurantId, user_id: uid }));
+  if (rows.length) check(await supabase.from('ratings').insert(rows));
 }
 
+export async function updateRating(id: string, patch: Partial<RatingInput>) {
+  check(await supabase.from('ratings').update(patch).eq('id', id));
+}
+
+export async function deleteRating(id: string) {
+  check(await supabase.from('ratings').delete().eq('id', id));
+}
+
+/** Deletes the visit along with the ratings that were part of it. */
 export async function deleteVisit(id: string) {
   check(await supabase.from('visits').delete().eq('id', id));
 }

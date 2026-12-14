@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useFormatPrice, useAppData } from '../hooks/useAppData';
 import { useGeolocation } from '../hooks/useGeolocation';
 import { useSettings } from '../hooks/useSettings';
-import { directionsUrl, distanceKm, formatDate, formatDistance, isIOS } from '../lib/format';
+import { directionsUrl, distanceKm, formatDate, formatDistance, formatRating, isIOS } from '../lib/format';
 import { cuisineEmoji } from '../lib/cuisine';
 import { PhotoImg } from './PhotoImg';
 import { RatingBadge } from './Rating';
@@ -13,15 +13,15 @@ import type { Restaurant } from '../types';
 /** What you see after tapping a pin. */
 export function RestaurantPreview({ r }: { r: Restaurant }) {
   const navigate = useNavigate();
-  const { nameOf, userId, partner } = useAppData();
+  const { nameOf, userId, members } = useAppData();
   const { position } = useGeolocation();
   const { units } = useSettings();
   const formatPrice = useFormatPrice();
-  const [rating, setRating] = useState(false);
-  useEffect(() => setRating(false), [r.id]);
-  const noteVisit = r.visits.find((v) => v.notes?.trim());
-  const myRating = userId ? r.ratingByUser[userId] : undefined;
-  const herRating = partner ? r.ratingByUser[partner.id] : undefined;
+  const [ratingFor, setRatingFor] = useState<string | null>(null);
+  useEffect(() => setRatingFor(null), [r.id]);
+  const latestNote = r.ratings.find((x) => x.notes?.trim())?.notes ?? null;
+  const people = [...members].sort((a, b) => (a.id === userId ? -1 : b.id === userId ? 1 : 0));
+  const toggle = (uid: string) => setRatingFor((cur) => (cur === uid ? null : uid));
 
   return (
     <div className="preview">
@@ -40,14 +40,17 @@ export function RestaurantPreview({ r }: { r: Restaurant }) {
         </div>
         {r.status === 'visited' && <RatingBadge value={r.combinedRating} size="lg" label="Combined rating" />}
       </div>
-      {r.status === 'visited' && (myRating != null || herRating != null) && (
+      {r.status === 'visited' && (
         <div className="preview-ratings">
-          <button className="rating-link" onClick={() => setRating((o) => !o)} aria-label="Change your rating">You: <b>{myRating ?? '–'}</b> <span className="edit-hint" aria-hidden>✎</span></button>
-          {partner && <span>{partner.display_name}: <b>{herRating ?? '–'}</b></span>}
+          {people.map((p) => (
+            <button key={p.id} className={`rating-link ${ratingFor === p.id ? 'on' : ''}`} onClick={() => toggle(p.id)} aria-label={`Change ${nameOf(p.id)}'s rating`}>
+              {nameOf(p.id)}: <b>{formatRating(r.ratingByUser[p.id])}</b> <span className="edit-hint" aria-hidden>✎</span>
+            </button>
+          ))}
         </div>
       )}
-      {r.status === 'visited' && rating && <QuickRating key={r.id} r={r} onClose={() => setRating(false)} />}
-      {noteVisit && <p className="preview-notes">“{noteVisit.notes!.length > 160 ? noteVisit.notes!.slice(0, 160) + '…' : noteVisit.notes}”</p>}
+      {r.status === 'visited' && ratingFor && <QuickRating key={`${r.id}-${ratingFor}`} r={r} forUser={ratingFor} onClose={() => setRatingFor(null)} />}
+      {latestNote && <p className="preview-notes">“{latestNote.length > 160 ? latestNote.slice(0, 160) + '…' : latestNote}”</p>}
       <div className="row gap wrap">
         <button className="btn" onClick={() => navigate(`/restaurant/${r.id}`)}>View details</button>
         <button className="btn secondary" onClick={() => navigate(`/restaurant/${r.id}/edit`)}>Edit</button>
