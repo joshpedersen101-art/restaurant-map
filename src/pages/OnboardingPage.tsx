@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase';
 
 /** First time: start a new shared map, or join your partner's with their code. */
 export function OnboardingPage({ initialCode }: { initialCode?: string }) {
-  const { reloadMap, session } = useAppData();
+  const { reloadMap, session, error: loadError } = useAppData();
   const [code, setCode] = useState(initialCode ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -43,9 +43,9 @@ export function OnboardingPage({ initialCode }: { initialCode?: string }) {
         <div className="or">or</div>
 
         <button className="btn block" disabled={busy} onClick={() => run(() => api.createMap('Our Food Map'))}>
-          ✨ Start a new map
+          {busy ? 'Creating…' : '✨ Start a new map'}
         </button>
-        {error && <p className="error">{error}</p>}
+        {(error || loadError) && <p className="error">{error || `Couldn't load your map: ${loadError}`}</p>}
         <button className="link-btn" onClick={() => supabase.auth.signOut()}>Log out</button>
       </div>
     </div>

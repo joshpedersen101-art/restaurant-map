@@ -225,6 +225,15 @@ create policy "photos_storage_delete" on storage.objects for delete using (
 
 alter publication supabase_realtime add table public.restaurants, public.visits, public.dishes, public.photos;
 
+-- Table permissions for signed-in users (Row Level Security above still limits
+-- each person to their own map). Newer Supabase projects don't grant these by default.
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on
+  public.profiles, public.maps, public.map_members, public.restaurants,
+  public.visits, public.dishes, public.photos
+to authenticated;
+grant execute on function public.is_map_member(uuid), public.restaurant_map_id(uuid), public.visit_map_id(uuid) to authenticated;
+
 -- Function permissions
 revoke all on function public.create_map(text) from public, anon;
 revoke all on function public.join_map(text) from public, anon;
