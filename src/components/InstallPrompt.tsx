@@ -67,8 +67,8 @@ export function InstallPrompt({ open: forced, onClose }: { open?: boolean; onClo
             <h2>Add to Home Screen</h2>
             <p className="muted small">iPhone doesn't let websites add themselves, so it's 3 quick taps:</p>
             <ol className="steps big">
-              <li>Tap the <b>Share</b> button <span className="ios-share" aria-hidden>⬆️</span> in Safari's toolbar. <span className="muted small">(If you don't see it, tap <b>•••</b> first, then <b>Share</b>.)</span></li>
-              <li>Scroll down and tap <b>Add to Home Screen</b> <span aria-hidden>➕</span></li>
+              <li>Tap the <b>☰</b> button (three lines, next to the address bar), then tap <b>Share</b> <span aria-hidden>⬆️</span>.</li>
+              <li>Scroll down and tap <b>Add to Home Screen</b> <span aria-hidden>➕</span> <span className="muted small">(tap <b>View More</b> if you don't see it)</span>.</li>
               <li>Make sure <b>Open as Web App</b> is on (if shown), then tap <b>Add</b>.</li>
             </ol>
             <p className="muted small">Then open <b>Food Map</b> from your home screen and sign in once there.</p>
@@ -93,7 +93,7 @@ export function InstallPrompt({ open: forced, onClose }: { open?: boolean; onClo
             <h2>Open in {isIOSDevice() ? 'Safari' : 'Chrome'} first</h2>
             <p>This link opened inside another app's browser, which can't add to your home screen.</p>
             <ol className="steps big">
-              <li>Tap <b>•••</b> or <b>⋮</b> in this screen's corner.</li>
+              <li>Tap the menu button in this screen's corner (<b>☰</b>, <b>•••</b> or <b>⋮</b>).</li>
               <li>Choose <b>Open in {isIOSDevice() ? 'Safari' : 'Chrome'}</b> (or "Open in browser").</li>
               <li>Then tap <b>Add to home screen</b> in Settings.</li>
             </ol>

@@ -80,8 +80,8 @@ From now on, every change pushed to `main` automatically updates the app. A seco
 
 **iPhone**
 1. Open the link in **Safari** (it must be Safari, not Chrome or a link inside Instagram or Messages previews).
-2. Tap the **Share** button (square with an up arrow) at the bottom.
-3. Scroll down → **Add to Home Screen** → **Add**.
+2. Tap the **☰** button (three lines, next to the address bar), then **Share**.
+3. Scroll down → **Add to Home Screen** (tap **View More** if needed) → make sure **Open as Web App** is on → **Add**.
 4. Open **Food Map** from your home screen and sign in there with your email and password. (The home-screen app has its own login, separate from Safari.)
 5. When asked, **Allow** location so the map can show where you are.
 
