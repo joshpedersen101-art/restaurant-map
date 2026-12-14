@@ -52,11 +52,6 @@ export function VisitForm() {
     }
   }, [existing, loaded, joining, userId]);
 
-  // Joining: jump to your rating.
-  useEffect(() => {
-    if (loaded && joining) setTimeout(() => document.querySelector('.rating-block.mine')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
-  }, [loaded, joining]);
-
   if (!r || !map) return <div className="page"><Header title="Visit" /><div className="content muted">Loading…</div></div>;
   if (visitId && !existing && loaded) return <div className="page"><Header title="Visit" /><div className="content">This visit was deleted.</div></div>;
 
@@ -138,7 +133,9 @@ export function VisitForm() {
         )}
         {error && <p className="error">{error}</p>}
         <div className="form-actions">
-          <button className="btn block" disabled={saving}>{saving ? 'Saving…' : sameDay ? 'Add to that visit' : 'Save visit'}</button>
+          <div className="sticky-save">
+            <button className="btn block" disabled={saving}>{saving ? 'Saving…' : sameDay ? 'Add to that visit' : 'Save visit'}</button>
+          </div>
           {visitId && !joining && <button type="button" className="btn danger block" onClick={remove}>Delete visit</button>}
         </div>
       </form>

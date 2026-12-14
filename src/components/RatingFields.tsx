@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useAppData } from '../hooks/useAppData';
 import { fixGrammar, type GrammarChange } from '../lib/grammar';
-import { formatRating } from '../lib/format';
+import { formatRating, ratingTone } from '../lib/format';
 import type { RatingDrafts, RatingInput } from '../lib/api';
-import { RatingSlider, SubRating } from './Rating';
+import { RatingBadge } from './Rating';
 
 export const defaultRating = (): RatingInput => ({
   overall_rating: 7,
@@ -15,13 +15,16 @@ export const defaultRating = (): RatingInput => ({
 });
 
 /** Notes box with the ✨ grammar & spelling fixer. */
-export function NotesField({ value, onChange, keepWords = [], label = 'Notes', placeholder }: {
+export function NotesField({ value, onChange, keepWords = [], label = 'Notes', placeholder, compact = false }: {
   value: string;
   onChange: (v: string) => void;
   keepWords?: string[];
   label?: string;
   placeholder?: string;
+  /** Put a small "Fix grammar" button beside the label instead of a row under the box. */
+  compact?: boolean;
 }) {
+  const inputId = useId();
   const [checking, setChecking] = useState(false);
   const [suggestion, setSuggestion] = useState<{ fixed: string; changes: GrammarChange[] } | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
@@ -42,13 +45,33 @@ export function NotesField({ value, onChange, keepWords = [], label = 'Notes', p
     }
   };
 
+  const textarea = (
+    <textarea id={inputId} rows={3} placeholder={placeholder} value={value} onChange={(e) => { onChange(e.target.value); setSuggestion(null); setMsg(null); }} />
+  );
+  const canCheck = value.trim().length > 0 && !suggestion;
+
   return (
     <>
-      <label className="field">
-        <span>{label}</span>
-        <textarea rows={3} placeholder={placeholder} value={value} onChange={(e) => { onChange(e.target.value); setSuggestion(null); setMsg(null); }} />
-      </label>
-      {value.trim().length > 0 && !suggestion && (
+      {compact ? (
+        <div className="field notes-compact">
+          <div className="notes-head">
+            <label htmlFor={inputId}>{label}</label>
+            {canCheck && (
+              <button type="button" className="fix-btn" onClick={check} disabled={checking}>
+                {checking ? 'Checking…' : '✨ Fix grammar'}
+              </button>
+            )}
+          </div>
+          {textarea}
+          {msg && <span className="muted small">{msg}</span>}
+        </div>
+      ) : (
+        <label className="field">
+          <span>{label}</span>
+          {textarea}
+        </label>
+      )}
+      {!compact && canCheck && (
         <div className="grammar-row">
           <button type="button" className="btn secondary small" onClick={check} disabled={checking}>
             {checking ? 'Checking…' : '✨ Fix grammar & spelling'}
@@ -75,48 +98,112 @@ export function NotesField({ value, onChange, keepWords = [], label = 'Notes', p
   );
 }
 
-/** One person's rating: overall slider, optional food/service/atmosphere/value, and notes. */
-function RatingBlock({ value, onChange, label, isMe, onRemove, keepWords }: {
+/** A word for the score, so the number means something at a glance. */
+export function ratingWord(v: number) {
+  if (v >= 9.5) return 'Perfect';
+  if (v >= 8.5) return 'Amazing';
+  if (v >= 7.5) return 'Great';
+  if (v >= 6.5) return 'Good';
+  if (v >= 5) return 'Okay';
+  if (v >= 3) return 'Not great';
+  return 'Never again';
+}
+
+const SUBS = [
+  { key: 'food_rating', label: 'Food' },
+  { key: 'service_rating', label: 'Service' },
+  { key: 'atmosphere_rating', label: 'Vibe', full: 'Atmosphere' },
+  { key: 'value_rating', label: 'Value' },
+] as const;
+type SubKey = (typeof SUBS)[number]['key'];
+
+/** The selected person's rating: big score, slider, food/service/vibe/value chips, notes. */
+function RatingPanel({ value, onChange, name, isMe, onRemove, keepWords }: {
   value: RatingInput;
   onChange: (v: RatingInput) => void;
-  label: string;
+  name: string;
   isMe: boolean;
   onRemove: () => void;
   keepWords: string[];
 }) {
   const set = (patch: Partial<RatingInput>) => onChange({ ...value, ...patch });
-  const hasSub = [value.food_rating, value.service_rating, value.atmosphere_rating, value.value_rating].some((x) => x != null);
-  const [showSub, setShowSub] = useState(hasSub);
+  const [openSub, setOpenSub] = useState<SubKey | null>(null);
+  const open = SUBS.find((x) => x.key === openSub);
+  const tone = ratingTone(value.overall_rating);
 
   return (
-    <div className={`rating-block ${isMe ? 'mine' : ''}`}>
-      <div className="rating-block-head">
-        <b>{label}</b>
-        <button type="button" className="link-btn small" onClick={onRemove}>Remove</button>
+    <div className={`rating-panel ${isMe ? 'mine' : ''}`}>
+      <div className="big-score">
+        <span className="big-score-num">{formatRating(value.overall_rating)}</span>
+        <span className={`big-score-word word-${tone}`}>{ratingWord(value.overall_rating)}</span>
       </div>
-      <RatingSlider value={value.overall_rating} onChange={(v) => set({ overall_rating: v })} label="Overall" />
-      {showSub ? (
-        <div className="card">
-          <SubRating label="Food" value={value.food_rating} onChange={(v) => set({ food_rating: v })} />
-          <SubRating label="Service" value={value.service_rating} onChange={(v) => set({ service_rating: v })} />
-          <SubRating label="Atmosphere" value={value.atmosphere_rating} onChange={(v) => set({ atmosphere_rating: v })} />
-          <SubRating label="Value" value={value.value_rating} onChange={(v) => set({ value_rating: v })} />
+      <div className="score-slider">
+        <span aria-hidden>1</span>
+        <input type="range" min={1} max={10} step={0.25} value={value.overall_rating} onChange={(e) => set({ overall_rating: Number(e.target.value) })} aria-label={isMe ? 'Your score' : `${name}'s score`} />
+        <span aria-hidden>10</span>
+      </div>
+
+      <div className="sub-chips">
+        {SUBS.map((x) => {
+          const v = value[x.key];
+          return (
+            <button
+              key={x.key}
+              type="button"
+              className={`sub-chip ${openSub === x.key ? 'open' : ''} ${v != null ? 'set' : ''}`}
+              aria-expanded={openSub === x.key}
+              aria-label={`${'full' in x ? x.full : x.label}: ${v != null ? `${v} of 5` : 'not rated'}`}
+              onClick={() => setOpenSub(openSub === x.key ? null : x.key)}
+            >
+              <span className="sub-chip-label">{x.label}</span>
+              <span className="sub-chip-val">{v != null ? `${v}/5` : '–'}</span>
+            </button>
+          );
+        })}
+      </div>
+      {open && (
+        <div className="sub-picker" role="radiogroup" aria-label={'full' in open ? open.full : open.label}>
+          <span className="muted small">{'full' in open ? open.full : open.label}</span>
+          <div className="sub-picker-stars">
+            {[1, 2, 3, 4, 5].map((n) => {
+              const cur = value[open.key];
+              return (
+                <button
+                  key={n}
+                  type="button"
+                  role="radio"
+                  aria-checked={cur === n}
+                  aria-label={`${n} of 5`}
+                  className={`dot ${cur != null && n <= cur ? 'on' : ''}`}
+                  onClick={() => { set({ [open.key]: cur === n ? null : n } as Partial<RatingInput>); setOpenSub(null); }}
+                >
+                  ★
+                </button>
+              );
+            })}
+          </div>
         </div>
-      ) : (
-        <button type="button" className="link-btn" onClick={() => setShowSub(true)}>+ Rate food, service, atmosphere & value</button>
       )}
+
       <NotesField
+        compact
         value={value.notes ?? ''}
         onChange={(notes) => set({ notes })}
         keepWords={keepWords}
-        label={isMe ? 'Your notes' : 'Their notes'}
+        label={isMe ? 'Your notes' : `${name}'s notes`}
         placeholder={isMe ? 'What you ordered, what to get next time…' : 'What they thought…'}
       />
+      <button type="button" className="link-btn small remove-rating" onClick={onRemove}>
+        Remove {isMe ? 'your' : `${name}'s`} rating
+      </button>
     </div>
   );
 }
 
-/** A rating for each person on the map: yours open by default, everyone else's one tap away. */
+/**
+ * Everyone's ratings, one person at a time: a row of names on top (with their score),
+ * tap one to rate as them, or "+ Name" to start their rating.
+ */
 export function RatingsEditor({ value, onChange, keepWords = [], alreadyRated = {} }: {
   value: RatingDrafts;
   onChange: (v: RatingDrafts) => void;
@@ -127,24 +214,63 @@ export function RatingsEditor({ value, onChange, keepWords = [], alreadyRated = 
   const { members, userId, nameOf } = useAppData();
   const people = [...members].sort((a, b) => (a.id === userId ? -1 : b.id === userId ? 1 : 0));
   const set = (uid: string, d: RatingInput | null) => onChange({ ...value, [uid]: d });
+  const label = (uid: string) => (uid === userId ? 'You' : nameOf(uid));
+
+  const firstWithDraft = () => people.find((p) => value[p.id])?.id ?? null;
+  const [selected, setSelected] = useState<string | null>(() => (userId && value[userId] ? userId : firstWithDraft()));
+  // Keep the selection on someone who has a rating (e.g. after a remove, or once the visit loads).
+  const selectedId = selected && (value[selected] || selected in alreadyRated) ? selected : firstWithDraft();
+  useEffect(() => {
+    if (selectedId !== selected) setSelected(selectedId);
+  }, [selectedId, selected]);
+
+  const draft = selectedId ? value[selectedId] : null;
 
   return (
     <div className="ratings-editor">
-      {people.map((p) => {
-        const isMe = p.id === userId;
-        const name = isMe ? 'Your' : `${nameOf(p.id)}'s`;
-        const d = value[p.id];
-        if (!d && p.id in alreadyRated) {
-          return <div key={p.id} className="already-rated">✓ {isMe ? 'You' : nameOf(p.id)} already rated it {formatRating(alreadyRated[p.id])}</div>;
-        }
-        return d ? (
-          <RatingBlock key={p.id} value={d} onChange={(v) => set(p.id, v)} label={`${name} rating`} isMe={isMe} onRemove={() => set(p.id, null)} keepWords={keepWords} />
-        ) : (
-          <button key={p.id} type="button" className="add-rating" onClick={() => set(p.id, defaultRating())}>
-            ➕ Add {isMe ? 'your' : `${nameOf(p.id)}'s`} rating
-          </button>
-        );
-      })}
+      <div className="person-tabs" role="tablist" aria-label="Whose rating">
+        {people.map((p) => {
+          const d = value[p.id];
+          const prior = !d && p.id in alreadyRated ? alreadyRated[p.id] : null;
+          if (d || prior != null) {
+            const score = d ? d.overall_rating : prior!;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                role="tab"
+                aria-selected={selectedId === p.id}
+                className={`person-tab ${selectedId === p.id ? 'on' : ''} ${prior != null ? 'done' : ''}`}
+                onClick={() => setSelected(p.id)}
+              >
+                <span className="person-tab-name">{prior != null && '✓ '}{label(p.id)}</span>
+                <RatingBadge value={score} size="sm" />
+              </button>
+            );
+          }
+          return (
+            <button key={p.id} type="button" className="person-tab add" onClick={() => { set(p.id, defaultRating()); setSelected(p.id); }} aria-label={`Add ${p.id === userId ? 'your' : `${nameOf(p.id)}'s`} rating`}>
+              <span className="person-tab-name">+ {label(p.id)}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {draft && selectedId ? (
+        <RatingPanel
+          key={selectedId}
+          value={draft}
+          onChange={(v) => set(selectedId, v)}
+          name={nameOf(selectedId)}
+          isMe={selectedId === userId}
+          onRemove={() => set(selectedId, null)}
+          keepWords={keepWords}
+        />
+      ) : selectedId && selectedId in alreadyRated ? (
+        <div className="already-rated">✓ {selectedId === userId ? 'You' : nameOf(selectedId)} already rated this visit {formatRating(alreadyRated[selectedId])}.</div>
+      ) : (
+        <div className="rating-empty muted">Tap a name above to add a rating.</div>
+      )}
       {people.length < 2 && <p className="muted small">Once someone joins your map with the invite code, you can add their rating here too.</p>}
     </div>
   );

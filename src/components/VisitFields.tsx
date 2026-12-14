@@ -1,7 +1,8 @@
+import { useState } from 'react';
 import { PhotoPicker } from './PhotoPicker';
 import { defaultRating, RatingsEditor } from './RatingFields';
 import type { DishInput, RatingDrafts } from '../lib/api';
-import { todayISO } from '../lib/format';
+import { formatDate, todayISO } from '../lib/format';
 
 export interface VisitState {
   visit_date: string;
@@ -35,44 +36,81 @@ export function VisitFields({ value, onChange, restaurantName = '', asVisit = tr
   alreadyRated?: Record<string, number>;
 }) {
   const { dishes, files } = value;
+  const [open, setOpen] = useState<'dishes' | 'photos' | null>(null);
   const setDish = (i: number, patch: Partial<DishInput>) => onChange({ ...value, dishes: dishes.map((d, j) => (j === i ? { ...d, ...patch } : d)) });
+  const addDish = () => onChange({ ...value, dishes: [...dishes, { name: '', rating: null, would_order_again: null }] });
   const keepWords = [restaurantName, ...dishes.map((d) => d.name)];
+  const toggle = (which: 'dishes' | 'photos') => {
+    if (open === which) return setOpen(null);
+    setOpen(which);
+    if (which === 'dishes' && dishes.length === 0) addDish();
+  };
+  const dishNames = dishes.map((d) => d.name.trim()).filter(Boolean);
+  const isToday = value.visit_date === todayISO();
 
   return (
     <>
       {asVisit && (
-        <label className="field">
-          <span>Date of visit</span>
-          <input type="date" value={value.visit_date} onChange={(e) => onChange({ ...value, visit_date: e.target.value })} required />
-        </label>
+        <div className="date-row">
+          <span>When</span>
+          <label className="date-pill">
+            <span aria-hidden>📅 {isToday ? 'Today · ' : ''}{value.visit_date ? formatDate(value.visit_date) : 'Pick a date'}</span>
+            <input type="date" aria-label="Date of visit" value={value.visit_date} onChange={(e) => onChange({ ...value, visit_date: e.target.value })} required />
+          </label>
+        </div>
       )}
 
       <RatingsEditor value={value.ratings} onChange={(ratings) => onChange({ ...value, ratings })} keepWords={keepWords} alreadyRated={alreadyRated} />
 
-      {asVisit && (
-        <div className="field">
-          <span>Dishes</span>
-          {dishes.map((d, i) => (
-            <div key={i} className="dish-row">
-              <input placeholder="Dish name" value={d.name} onChange={(e) => setDish(i, { name: e.target.value })} aria-label="Dish name" />
-              <select value={d.rating ?? ''} onChange={(e) => setDish(i, { rating: e.target.value ? Number(e.target.value) : null })} aria-label="Dish rating">
-                <option value="">–/10</option>
-                {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <option key={n} value={n}>{n}/10</option>)}
-              </select>
-              <button type="button" className={`chip ${d.would_order_again ? 'on' : ''}`} aria-pressed={!!d.would_order_again} onClick={() => setDish(i, { would_order_again: !d.would_order_again })} title="Would order again">
-                🔁
+      <div className="extras">
+        {asVisit && (
+          <>
+            <div className="extras-row">
+              <span className="extras-icon" aria-hidden>🍽️</span>
+              <div className="extras-text">
+                <b>Dishes</b>
+                <span className="muted small">{dishNames.length ? dishNames.join(', ') : 'None yet'}</span>
+              </div>
+              <button type="button" className="extras-btn" aria-expanded={open === 'dishes'} onClick={() => toggle('dishes')}>
+                {open === 'dishes' ? 'Done' : dishes.length ? 'Edit' : 'Add'}
               </button>
-              <button type="button" className="icon-btn small" aria-label="Remove dish" onClick={() => onChange({ ...value, dishes: dishes.filter((_, j) => j !== i) })}>×</button>
             </div>
-          ))}
-          <button type="button" className="link-btn" onClick={() => onChange({ ...value, dishes: [...dishes, { name: '', rating: null, would_order_again: null }] })}>+ Add a dish</button>
-          {dishes.length > 0 && <span className="muted small">🔁 = would order again</span>}
+            {open === 'dishes' && (
+              <div className="extras-body">
+                {dishes.map((d, i) => (
+                  <div key={i} className="dish-row">
+                    <input placeholder="Dish name" value={d.name} onChange={(e) => setDish(i, { name: e.target.value })} aria-label="Dish name" />
+                    <select value={d.rating ?? ''} onChange={(e) => setDish(i, { rating: e.target.value ? Number(e.target.value) : null })} aria-label="Dish rating">
+                      <option value="">–/10</option>
+                      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <option key={n} value={n}>{n}/10</option>)}
+                    </select>
+                    <button type="button" className={`chip ${d.would_order_again ? 'on' : ''}`} aria-pressed={!!d.would_order_again} onClick={() => setDish(i, { would_order_again: !d.would_order_again })} title="Would order again">
+                      🔁
+                    </button>
+                    <button type="button" className="icon-btn small" aria-label="Remove dish" onClick={() => onChange({ ...value, dishes: dishes.filter((_, j) => j !== i) })}>×</button>
+                  </div>
+                ))}
+                <button type="button" className="link-btn" onClick={addDish}>+ Add a dish</button>
+                {dishes.length > 0 && <span className="muted small">🔁 = would order again</span>}
+              </div>
+            )}
+          </>
+        )}
+        <div className="extras-row">
+          <span className="extras-icon" aria-hidden>📷</span>
+          <div className="extras-text">
+            <b>Photos</b>
+            <span className="muted small">{files.length ? `${files.length} new photo${files.length === 1 ? '' : 's'}` : 'None yet'}</span>
+          </div>
+          <button type="button" className="extras-btn" aria-expanded={open === 'photos'} onClick={() => toggle('photos')}>
+            {open === 'photos' ? 'Done' : files.length ? 'Edit' : 'Add'}
+          </button>
         </div>
-      )}
-
-      <div className="field">
-        <span>Photos</span>
-        <PhotoPicker files={files} onChange={(f) => onChange({ ...value, files: f })} />
+        {open === 'photos' && (
+          <div className="extras-body">
+            <PhotoPicker files={files} onChange={(f) => onChange({ ...value, files: f })} />
+          </div>
+        )}
       </div>
     </>
   );
