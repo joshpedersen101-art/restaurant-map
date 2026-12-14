@@ -7,10 +7,10 @@ import { RatingBadge } from '../components/Rating';
 import { useAppData } from '../hooks/useAppData';
 import { useFilters } from '../hooks/useFilters';
 import { useGeolocation } from '../hooks/useGeolocation';
-import { useSettings } from '../hooks/useSettings';
+import { useFormatPrice, useSettings } from '../hooks/useSettings';
 import { applyFilters } from '../lib/filters';
 import { cuisineEmoji } from '../lib/cuisine';
-import { distanceKm, formatDate, formatDistance, formatPrice } from '../lib/format';
+import { distanceKm, formatDate, formatDistance } from '../lib/format';
 import type { Restaurant } from '../types';
 
 type Sort = 'rating' | 'recent' | 'visits' | 'distance' | 'name';
@@ -22,6 +22,7 @@ export function ListPage() {
   const { filters } = useFilters();
   const { position } = useGeolocation();
   const { units } = useSettings();
+  const formatPrice = useFormatPrice();
   const [mode, setMode] = useState<'rankings' | 'all'>('rankings');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('rating');

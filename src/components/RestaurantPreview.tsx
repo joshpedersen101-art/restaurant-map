@@ -1,8 +1,8 @@
 import { useNavigate } from 'react-router-dom';
 import { useAppData } from '../hooks/useAppData';
 import { useGeolocation } from '../hooks/useGeolocation';
-import { useSettings } from '../hooks/useSettings';
-import { directionsUrl, distanceKm, formatDate, formatDistance, formatPrice, isIOS } from '../lib/format';
+import { useFormatPrice, useSettings } from '../hooks/useSettings';
+import { directionsUrl, distanceKm, formatDate, formatDistance, isIOS } from '../lib/format';
 import { cuisineEmoji } from '../lib/cuisine';
 import { PhotoImg } from './PhotoImg';
 import { RatingBadge } from './Rating';
@@ -14,6 +14,7 @@ export function RestaurantPreview({ r }: { r: Restaurant }) {
   const { nameOf, userId, partner } = useAppData();
   const { position } = useGeolocation();
   const { units } = useSettings();
+  const formatPrice = useFormatPrice();
   const noteVisit = r.visits.find((v) => v.notes?.trim());
   const myRating = userId ? r.ratingByUser[userId] : undefined;
   const herRating = partner ? r.ratingByUser[partner.id] : undefined;

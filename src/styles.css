@@ -372,3 +372,12 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .theme-toggle.corner { position: fixed; top: calc(14px + var(--safe-top)); right: 14px; }
 .theme-icon { display: inline-block; animation: theme-spin 0.35s ease-out; }
 @keyframes theme-spin { from { transform: rotate(-90deg) scale(0.4); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* Price range settings */
+.price-rows { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.price-row { display: grid; grid-template-columns: 56px 64px 1fr; align-items: center; gap: 10px; min-height: 44px; }
+.price-row b { color: var(--accent); font-size: 1.05rem; }
+.price-row > span:not(.price-input) { color: var(--muted); }
+.price-input { display: inline-flex; align-items: center; gap: 4px; font-weight: 600; }
+.price-input input { width: 80px; padding: 8px 10px; font-size: 1rem; }
+.error-text { color: var(--danger); }

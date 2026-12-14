@@ -1,3 +1,4 @@
+import { useSettings } from '../hooks/useSettings';
 import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMapsLibrary } from '@vis.gl/react-google-maps';
@@ -7,7 +8,7 @@ import { UnsavedChangesPrompt } from '../components/UnsavedChangesPrompt';
 import { useAppData, useRestaurant } from '../hooks/useAppData';
 import * as api from '../lib/api';
 import { CUISINES } from '../lib/config';
-import { PRICE_LABELS, todayISO } from '../lib/format';
+import { PRICE_LABELS, priceLabel, todayISO } from '../lib/format';
 import { reverseGeocode } from '../lib/places';
 import type { RestaurantDraft, Status } from '../types';
 
@@ -25,6 +26,7 @@ export function RestaurantForm() {
   const navigate = useNavigate();
   const location = useLocation();
   const { map, refresh } = useAppData();
+  const { priceBreaks } = useSettings();
   const geocoding = useMapsLibrary('geocoding');
   const state = (location.state ?? {}) as { draft?: RestaurantDraft; reverse?: boolean };
 
@@ -170,7 +172,7 @@ export function RestaurantForm() {
             <span>Price</span>
             <select value={draft.price_level ?? ''} onChange={(e) => set({ price_level: e.target.value === '' ? null : Number(e.target.value) })}>
               <option value="">–</option>
-              {PRICE_LABELS.map((p, i) => <option key={p} value={i}>{p}</option>)}
+              {PRICE_LABELS.map((p, i) => <option key={p} value={i}>{priceLabel(i, priceBreaks)}</option>)}
             </select>
           </label>
         </div>

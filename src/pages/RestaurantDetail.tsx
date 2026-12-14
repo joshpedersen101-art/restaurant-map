@@ -5,11 +5,11 @@ import { Header } from '../components/Header';
 import { PhotoImg } from '../components/PhotoImg';
 import { RatingBadge, SubRatingDisplay } from '../components/Rating';
 import { useAppData, useRestaurant } from '../hooks/useAppData';
-import { useSettings } from '../hooks/useSettings';
+import { useFormatPrice, useSettings } from '../hooks/useSettings';
 import * as api from '../lib/api';
 import { config } from '../lib/config';
 import { cuisineEmoji } from '../lib/cuisine';
-import { directionsUrl, formatDate, formatPrice, formatRating } from '../lib/format';
+import { directionsUrl, formatDate, formatRating } from '../lib/format';
 import type { Visit } from '../types';
 
 export function RestaurantDetail() {
@@ -17,6 +17,7 @@ export function RestaurantDetail() {
   const r = useRestaurant(id);
   const { userId, partner, nameOf, refresh, dataLoading } = useAppData();
   const { isDark } = useSettings();
+  const formatPrice = useFormatPrice();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
 

@@ -3,6 +3,7 @@ import { Header } from '../components/Header';
 import { InstallPrompt } from '../components/InstallPrompt';
 import { isStandalone } from '../lib/install';
 import { useAppData } from '../hooks/useAppData';
+import { PriceRangeSettings } from '../components/PriceRangeSettings';
 import { useSettings, type Theme } from '../hooks/useSettings';
 import * as api from '../lib/api';
 import { exportCSV, exportJSON } from '../lib/export';
@@ -93,6 +94,8 @@ export function SettingsPage() {
             </select>
           </label>
         </section>
+
+        <PriceRangeSettings />
 
         <section className="card">
           <h2>Backup</h2>

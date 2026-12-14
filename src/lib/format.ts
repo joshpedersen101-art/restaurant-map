@@ -14,7 +14,20 @@ export function ratingTone(r: number | null | undefined): 'low' | 'mid' | 'high'
 }
 
 export const PRICE_LABELS = ['Free', '$', '$$', '$$$', '$$$$'];
-export const formatPrice = (p: number | null | undefined) => (p == null ? '' : PRICE_LABELS[p] ?? '');
+
+/** Per-person cutoffs between $, $$, $$$ and $$$$ (in dollars). */
+export type PriceBreaks = [number, number, number];
+export const DEFAULT_PRICE_BREAKS: PriceBreaks = [10, 20, 40];
+
+/** "under $10", "$10–20", "$20–40", "$40+" */
+export function priceRange(p: number, [a, b, c]: PriceBreaks): string {
+  return ['free', `under $${a}`, `$${a}–${b}`, `$${b}–${c}`, `$${c}+`][p] ?? '';
+}
+
+/** "$$ ($10–20)" */
+export function priceLabel(p: number, breaks: PriceBreaks): string {
+  return p === 0 ? 'Free' : `${PRICE_LABELS[p]} (${priceRange(p, breaks)})`;
+}
 
 export function formatDate(d: string | null | undefined): string {
   if (!d) return '';

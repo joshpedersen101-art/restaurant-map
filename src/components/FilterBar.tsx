@@ -2,12 +2,14 @@ import { useMemo, useState } from 'react';
 import { BottomSheet } from './BottomSheet';
 import { useFilters } from '../hooks/useFilters';
 import { useAppData } from '../hooks/useAppData';
+import { useSettings } from '../hooks/useSettings';
 import { countActive, EMPTY_FILTERS, type Filters } from '../lib/filters';
-import { PRICE_LABELS } from '../lib/format';
+import { PRICE_LABELS, priceLabel } from '../lib/format';
 
 export function FilterBar() {
   const { filters, setFilters } = useFilters();
   const { restaurants, partner } = useAppData();
+  const { priceBreaks } = useSettings();
   const [open, setOpen] = useState(false);
   const set = (patch: Partial<Filters>) => setFilters({ ...filters, ...patch });
   const n = countActive(filters);
@@ -42,7 +44,7 @@ export function FilterBar() {
           <span>Price</span>
           <select value={filters.price ?? ''} onChange={(e) => set({ price: e.target.value === '' ? null : Number(e.target.value) })}>
             <option value="">Any</option>
-            {PRICE_LABELS.map((p, i) => <option key={p} value={i}>{p}</option>)}
+            {PRICE_LABELS.map((p, i) => <option key={p} value={i}>{priceLabel(i, priceBreaks)}</option>)}
           </select>
         </label>
         <label className="field">
