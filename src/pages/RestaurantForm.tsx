@@ -165,7 +165,7 @@ export function RestaurantForm() {
         {!isEdit && status === 'visited' && (
           <>
             <h2 className="section-title">Your visit</h2>
-            <VisitFields value={visitState} onChange={setVisitState} />
+            <VisitFields value={visitState} onChange={setVisitState} restaurantName={draft.name ?? ''} />
           </>
         )}
 

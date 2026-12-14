@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Header } from '../components/Header';
-import { isStandalone } from '../components/InstallBanner';
+import { InstallPrompt } from '../components/InstallPrompt';
+import { isStandalone } from '../lib/install';
 import { useAppData } from '../hooks/useAppData';
 import { useSettings, type Theme } from '../hooks/useSettings';
 import * as api from '../lib/api';
 import { exportCSV, exportJSON } from '../lib/export';
-import { isIOS } from '../lib/format';
 import { supabase } from '../lib/supabase';
 
 export function SettingsPage() {
@@ -14,6 +14,7 @@ export function SettingsPage() {
   const [name, setName] = useState(me?.display_name ?? '');
   const [mapName, setMapName] = useState(map?.name ?? '');
   const [saved, setSaved] = useState<string | null>(null);
+  const [showInstall, setShowInstall] = useState(false);
 
   useEffect(() => setName(me?.display_name ?? ''), [me?.display_name]);
   useEffect(() => setMapName(map?.name ?? ''), [map?.name]);
@@ -105,22 +106,11 @@ export function SettingsPage() {
         {!isStandalone() && (
           <section className="card">
             <h2>Install on your phone</h2>
-            {isIOS() ? (
-              <ol className="steps">
-                <li>Open this page in <b>Safari</b> (not Chrome or Instagram's browser).</li>
-                <li>Tap the <b>Share</b> button (square with an arrow ⬆️) at the bottom.</li>
-                <li>Scroll down and tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>
-                <li>Open <b>Food Map</b> from your home screen and sign in again there.</li>
-              </ol>
-            ) : (
-              <ol className="steps">
-                <li>Open this page in <b>Chrome</b>.</li>
-                <li>Tap <b>⋮</b> (top right), then <b>Install app</b> or <b>Add to Home screen</b>.</li>
-                <li>Open <b>Food Map</b> from your home screen.</li>
-              </ol>
-            )}
+            <p className="muted small">Put Food Map on your home screen so it opens like a normal app.</p>
+            <button className="btn block" onClick={() => setShowInstall(true)}>📲 Add to home screen</button>
           </section>
         )}
+        <InstallPrompt open={showInstall} onClose={() => setShowInstall(false)} />
 
         <button className="btn danger block" onClick={() => supabase.auth.signOut()}>Log out</button>
         <p className="muted small center">Our Food Map · v{__APP_VERSION__}</p>

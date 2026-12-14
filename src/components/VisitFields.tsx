@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { RatingSlider, SubRating } from './Rating';
 import { PhotoPicker } from './PhotoPicker';
 import type { DishInput, VisitInput } from '../lib/api';
+import { fixGrammar, type GrammarChange } from '../lib/grammar';
 
 export interface VisitState {
   visit: VisitInput;
@@ -9,10 +10,30 @@ export interface VisitState {
   files: File[];
 }
 
-export function VisitFields({ value, onChange }: { value: VisitState; onChange: (v: VisitState) => void }) {
+export function VisitFields({ value, onChange, restaurantName = '' }: { value: VisitState; onChange: (v: VisitState) => void; restaurantName?: string }) {
   const { visit, dishes, files } = value;
   const hasSub = [visit.food_rating, visit.service_rating, visit.atmosphere_rating, visit.value_rating].some((x) => x != null);
   const [showSub, setShowSub] = useState(hasSub);
+  const [checking, setChecking] = useState(false);
+  const [suggestion, setSuggestion] = useState<{ fixed: string; changes: GrammarChange[] } | null>(null);
+  const [grammarMsg, setGrammarMsg] = useState<string | null>(null);
+
+  const checkGrammar = async () => {
+    const text = visit.notes?.trim();
+    if (!text) return;
+    setChecking(true);
+    setGrammarMsg(null);
+    setSuggestion(null);
+    try {
+      const result = await fixGrammar(visit.notes!, [restaurantName, ...dishes.map((d) => d.name)]);
+      if (result.changes.length === 0) setGrammarMsg('✅ Looks good, nothing to fix.');
+      else setSuggestion(result);
+    } catch (e) {
+      setGrammarMsg((e as Error).message);
+    } finally {
+      setChecking(false);
+    }
+  };
   const setVisit = (patch: Partial<VisitInput>) => onChange({ ...value, visit: { ...visit, ...patch } });
   const setDish = (i: number, patch: Partial<DishInput>) => onChange({ ...value, dishes: dishes.map((d, j) => (j === i ? { ...d, ...patch } : d)) });
 
@@ -38,8 +59,31 @@ export function VisitFields({ value, onChange }: { value: VisitState; onChange: 
 
       <label className="field">
         <span>Notes</span>
-        <textarea rows={4} placeholder="What you ordered, what to get next time, who you went with…" value={visit.notes ?? ''} onChange={(e) => setVisit({ notes: e.target.value })} />
+        <textarea rows={4} placeholder="What you ordered, what to get next time, who you went with…" value={visit.notes ?? ''} onChange={(e) => { setVisit({ notes: e.target.value }); setSuggestion(null); setGrammarMsg(null); }} />
       </label>
+      {(visit.notes?.trim().length ?? 0) > 0 && !suggestion && (
+        <div className="grammar-row">
+          <button type="button" className="btn secondary small" onClick={checkGrammar} disabled={checking}>
+            {checking ? 'Checking…' : '✨ Fix grammar & spelling'}
+          </button>
+          {grammarMsg && <span className="muted small">{grammarMsg}</span>}
+        </div>
+      )}
+      {suggestion && (
+        <div className="card grammar-card">
+          <b>✨ Suggested fix ({suggestion.changes.length} change{suggestion.changes.length === 1 ? '' : 's'})</b>
+          <ul className="grammar-changes">
+            {suggestion.changes.map((c, i) => (
+              <li key={i} title={c.why}><s>{c.from || '·'}</s> → <ins>{c.to || '(remove)'}</ins></li>
+            ))}
+          </ul>
+          <p className="grammar-preview">{suggestion.fixed}</p>
+          <div className="row gap">
+            <button type="button" className="btn small" onClick={() => { setVisit({ notes: suggestion.fixed }); setSuggestion(null); setGrammarMsg('✅ Fixed!'); }}>Use fixed text</button>
+            <button type="button" className="btn secondary small" onClick={() => setSuggestion(null)}>Keep mine</button>
+          </div>
+        </div>
+      )}
 
       <div className="field">
         <span>Dishes</span>

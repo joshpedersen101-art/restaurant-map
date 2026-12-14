@@ -60,7 +60,7 @@ export function VisitForm() {
     <div className="page">
       <Header title={visitId ? 'Edit visit' : `Visit · ${r.name}`} />
       <form className="content form" onSubmit={save}>
-        {loaded && <VisitFields value={state} onChange={setState} />}
+        {loaded && <VisitFields value={state} onChange={setState} restaurantName={r.name} />}
         {error && <p className="error">{error}</p>}
         <div className="form-actions">
           <button className="btn block" disabled={saving}>{saving ? 'Saving…' : 'Save visit'}</button>

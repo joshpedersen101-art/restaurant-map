@@ -14,7 +14,7 @@ import { FilterBar } from '../components/FilterBar';
 import { BottomSheet } from '../components/BottomSheet';
 import { RestaurantPreview } from '../components/RestaurantPreview';
 import { NearbyList } from '../components/NearbyList';
-import { InstallBanner } from '../components/InstallBanner';
+import { InstallPrompt } from '../components/InstallPrompt';
 import type { Restaurant, RestaurantDraft } from '../types';
 
 // Remember where the map was when you switch tabs and come back.
@@ -73,12 +73,13 @@ export function MapPage() {
       <div className="map-top">
         <PlaceSearch inputRef={searchInput} onPickSaved={(r) => focusRestaurant(r, setSheet)} onPickNew={(d) => goAdd(d)} />
         <FilterBar />
-        <InstallBanner />
         {error && <div className="toast error">{error}</div>}
         {!dataLoading && restaurants.length === 0 && !error && (
           <div className="toast">No restaurants yet. Tap <b>+</b> to add your first one!</div>
         )}
       </div>
+
+      <InstallPrompt />
 
       <button className="fab" aria-label="Add a restaurant" onClick={() => setSheet({ kind: 'add-menu' })}>+</button>
 

@@ -14,6 +14,8 @@ It's a **web app that installs to your home screen** (a "PWA"), so it works on i
 - 🏆 Rankings: "Our top 10 burgers in Utah", switchable between mine, hers and combined.
 - 📊 Stats, ❤️ favorites, 🔖 want-to-try list, filters, dark mode, miles/km.
 - 🔄 Live sync: when one of you adds a place, it appears on the other's phone.
+- ✨ One-tap grammar & spelling fix for notes (free, via LanguageTool; it leaves restaurant and dish names alone).
+- 📲 Built-in "Add to home screen?" prompt (one tap on Android; step-by-step on iPhone, since Apple doesn't let websites do it automatically).
 - 💾 Export everything to JSON or a spreadsheet (CSV).
 
 ---
