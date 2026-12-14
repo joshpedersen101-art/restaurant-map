@@ -53,6 +53,14 @@ export function VisitForm() {
   }, [existing, loaded, joining, userId]);
 
   if (!r || !map) return <div className="page"><Header title="Visit" /><div className="content muted">Loading…</div></div>;
+  if (existing?.readOnly) {
+    return (
+      <div className="page">
+        <Header title="Visit" />
+        <div className="content"><p>🔗 This visit is on <b>{r.linkedFrom?.name ?? 'a partner map'}</b>, so it can only be changed there. You can add your own visit or rating on this map instead.</p></div>
+      </div>
+    );
+  }
   if (visitId && !existing && loaded) return <div className="page"><Header title="Visit" /><div className="content">This visit was deleted.</div></div>;
 
   const whoWasThere = (v: Visit) => {
@@ -60,9 +68,11 @@ export function VisitForm() {
     return names.length ? names.join(' & ') : 'You';
   };
   // New visit on a date that already has one → it's the same meal, so add to that visit instead of making a second.
-  const sameDay = !visitId ? r.visits.find((v) => v.visit_date === state.visit_date) ?? null : null;
+  // (Visits from a partner map shown on this combined map are view only, so they're left out.)
+  const ownVisits = r.visits.filter((v) => !v.readOnly);
+  const sameDay = !visitId ? ownVisits.find((v) => v.visit_date === state.visit_date) ?? null : null;
   // A recent visit you haven't rated yet (someone else logged it) → offer its date in one tap.
-  const unrated = !visitId && userId ? r.visits.find((v) => !v.ratings.some((x) => x.user_id === userId)) ?? null : null;
+  const unrated = !visitId && userId ? ownVisits.find((v) => !v.ratings.some((x) => x.user_id === userId)) ?? null : null;
   const alreadyRatedSameDay = !!(sameDay && userId && sameDay.ratings.some((x) => x.user_id === userId) && state.ratings[userId]);
 
   const save = async (e: React.FormEvent) => {
@@ -71,20 +81,22 @@ export function VisitForm() {
     setError(null);
     try {
       let vid: string;
+      // This map's own row for the place (made now if the place comes from a partner map shown here).
+      const rid = existing?.restaurant_id ?? sameDay?.restaurant_id ?? (await api.ensureOwnRow(map.id, r));
       if (sameDay) {
-        await api.joinVisit(r.id, sameDay.id, sameDay.visit_date, state.ratings, state.dishes);
+        await api.joinVisit(rid, sameDay.id, sameDay.visit_date, state.ratings, state.dishes);
         vid = sameDay.id;
       } else if (visitId && original.current) {
-        await api.updateVisitChanges(r.id, visitId, original.current, state);
+        await api.updateVisitChanges(rid, visitId, original.current, state);
         vid = visitId;
       } else {
-        vid = await api.saveVisit(r.id, state.visit_date, state.ratings, state.dishes, visitId);
+        vid = await api.saveVisit(rid, state.visit_date, state.ratings, state.dishes, visitId);
       }
-      if (state.files.length) await api.uploadPhotos(map.id, r.id, vid, state.files);
-      if (r.status === 'want_to_try') await api.updateRestaurant(r.id, { status: 'visited' });
+      if (state.files.length) await api.uploadPhotos(map.id, rid, vid, state.files);
+      if (r.status === 'want_to_try' && !r.linkedFrom) await api.updateRestaurant(rid, { status: 'visited' });
       await refresh();
       leaving.current = true;
-      navigate(`/restaurant/${r.id}`, { replace: true });
+      navigate(`/restaurant/${rid}`, { replace: true });
     } catch (err) {
       setError((err as Error).message);
       setSaving(false);

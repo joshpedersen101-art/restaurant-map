@@ -83,7 +83,7 @@ function Gate() {
 
 /** Opened an invite link while already in a different map. */
 function JoinOther({ code }: { code: string }) {
-  const { map, reloadMap } = useAppData();
+  const { map, switchMap } = useAppData();
   const [error, setError] = useState<string | null>(null);
   useEffect(() => setError(null), [code]);
   return (
@@ -91,12 +91,12 @@ function JoinOther({ code }: { code: string }) {
       <div className="login">
         <div className="logo" aria-hidden>📨</div>
         <h1>Join this map?</h1>
-        <p className="muted">You're currently in “{map?.name}”. Joining switches you to your partner's map. Your current map stays saved.</p>
+        <p className="muted">You're currently on “{map?.name}”. Joining adds this map and opens it. Your other maps stay saved, and you can switch between them from the map screen or Settings.</p>
         <button className="btn block" onClick={async () => {
           try {
-            await api.joinMap(code);
+            const joined = await api.joinMap(code);
             location.hash = '#/';
-            await reloadMap();
+            await switchMap(joined.id);
           } catch (e) {
             setError((e as Error).message);
           }

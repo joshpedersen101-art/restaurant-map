@@ -4,35 +4,25 @@ import { InstallPrompt } from '../components/InstallPrompt';
 import { isStandalone } from '../lib/install';
 import { useAppData } from '../hooks/useAppData';
 import { PriceRangeSettings } from '../components/PriceRangeSettings';
+import { MapSettings } from '../components/MapSettings';
+import { mapIcon } from '../components/MapSwitcher';
 import { useSettings, type Theme } from '../hooks/useSettings';
 import * as api from '../lib/api';
 import { exportCSV, exportJSON } from '../lib/export';
 import { supabase } from '../lib/supabase';
 
 export function SettingsPage() {
-  const { session, map, me, members, restaurants, reloadMap, nameOf } = useAppData();
+  const { session, me, members, restaurants, reloadMap, nameOf } = useAppData();
   const { units, setUnits, theme, setTheme } = useSettings();
   const [name, setName] = useState(me?.display_name ?? '');
-  const [mapName, setMapName] = useState(map?.name ?? '');
   const [saved, setSaved] = useState<string | null>(null);
   const [showInstall, setShowInstall] = useState(false);
 
   useEffect(() => setName(me?.display_name ?? ''), [me?.display_name]);
-  useEffect(() => setMapName(map?.name ?? ''), [map?.name]);
 
   const flash = (msg: string) => {
     setSaved(msg);
     setTimeout(() => setSaved(null), 2000);
-  };
-
-  const inviteLink = map ? `${location.origin}${location.pathname}#/join/${map.invite_code}` : '';
-  const shareInvite = async () => {
-    const text = `Join our Food Map! Open this link, sign in, and you'll see all our restaurants. Invite code: ${map?.invite_code}`;
-    if (navigator.share) await navigator.share({ title: 'Our Food Map', text, url: inviteLink }).catch(() => {});
-    else {
-      await navigator.clipboard.writeText(`${text}\n${inviteLink}`);
-      flash('Invite copied!');
-    }
   };
 
   return (
@@ -53,28 +43,8 @@ export function SettingsPage() {
           </label>
         </section>
 
-        {map && (
-          <section className="card">
-            <h2>Our shared map</h2>
-            <label className="field">
-              <span>Map name</span>
-              <div className="row gap">
-                <input className="grow" value={mapName} onChange={(e) => setMapName(e.target.value)} />
-                <button className="btn" disabled={!mapName.trim() || mapName === map.name} onClick={async () => { await api.renameMap(map.id, mapName.trim()); await reloadMap(); flash('Saved'); }}>Save</button>
-              </div>
-            </label>
-            <div className="field">
-              <span>Members</span>
-              <ul className="plain">{members.map((m) => <li key={m.id}>👤 {nameOf(m.id) === 'You' ? `${m.display_name} (you)` : m.display_name}</li>)}</ul>
-            </div>
-            {members.length < 2 && <p className="muted small">Invite your partner so you share one map:</p>}
-            <div className="invite">
-              <span className="muted small">Invite code</span>
-              <code className="invite-code">{map.invite_code}</code>
-            </div>
-            <button className="btn block" onClick={shareInvite}>📨 Send invite link</button>
-          </section>
-        )}
+        <MapsList />
+        <MapSettings flash={flash} />
 
         <section className="card">
           <h2>Preferences</h2>
@@ -119,5 +89,28 @@ export function SettingsPage() {
         <p className="muted small center">Our Food Map · v{__APP_VERSION__}</p>
       </div>
     </div>
+  );
+}
+
+/** All your maps, with the open one marked; tap one to switch. Shown once you're on more than one. */
+function MapsList() {
+  const { map, maps, switchMap } = useAppData();
+  if (!map || maps.length < 2) return null;
+  return (
+    <section className="card">
+      <h2>Your maps</h2>
+      <div className="map-list">
+        {maps.map((m) => (
+          <button key={m.id} className={`map-option ${m.id === map.id ? 'on' : ''}`} aria-current={m.id === map.id} onClick={() => switchMap(m.id)}>
+            <span className="map-option-icon" aria-hidden>{mapIcon(m)}</span>
+            <span className="grow">
+              <b>{m.name}</b>
+              <span className="muted small">{m.kind === 'group' ? 'Combined map' : 'Partner map'}</span>
+            </span>
+            {m.id === map.id ? <span className="pill">Open</span> : <span className="muted small">Switch</span>}
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }

@@ -54,7 +54,11 @@ export function RestaurantPreview({ r }: { r: Restaurant }) {
       {latestNote && <p className="preview-notes">“{latestNote.length > 160 ? latestNote.slice(0, 160) + '…' : latestNote}”</p>}
       <div className="row gap wrap">
         <button className="btn" onClick={() => navigate(`/restaurant/${r.id}`)}>View details</button>
-        <button className="btn secondary" onClick={() => navigate(`/restaurant/${r.id}/edit`)}>Edit</button>
+        {r.linkedFrom ? (
+          <button className="btn secondary" onClick={() => navigate(`/restaurant/${r.id}/visit`)}>Add visit</button>
+        ) : (
+          <button className="btn secondary" onClick={() => navigate(`/restaurant/${r.id}/edit`)}>Edit</button>
+        )}
         <a className="btn secondary" href={directionsUrl(r, isIOS() ? 'apple' : 'google')} target="_blank" rel="noreferrer">Directions</a>
       </div>
     </div>

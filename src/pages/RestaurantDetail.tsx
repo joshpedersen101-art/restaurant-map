@@ -76,7 +76,7 @@ export function RestaurantDetail() {
     <div className="page">
       <Header
         title=""
-        right={
+        right={r.linkedFrom ? undefined :
           <button className="icon-btn" aria-label={r.is_favorite ? 'Remove from favorites' : 'Add to favorites'} onClick={toggleFavorite}>
             {r.is_favorite ? '❤️' : '🤍'}
           </button>
@@ -101,6 +101,9 @@ export function RestaurantDetail() {
 
         {r.tags.length > 0 && <div className="tags">{r.tags.map((t) => <span key={t} className="pill">{t}</span>)}</div>}
         {r.notes && <p className="place-notes">📝 {r.notes}</p>}
+        {r.linkedFrom && (
+          <p className="linked-note">🔗 From <b>{r.linkedFrom.name}</b>. Its details, visits and ratings can only be changed there. Ratings and visits added here stay on this map.</p>
+        )}
 
         {r.status === 'visited' && (
           <div className="ratings-row">
@@ -159,7 +162,7 @@ export function RestaurantDetail() {
                     <b>⭐ Rating</b>
                     <div className="muted small">{formatDate(t.x.date)} · not a visit</div>
                   </div>
-                  <button className="link-btn" onClick={() => removeRating(t.x.id)}>Delete</button>
+                  {!t.x.readOnly && <button className="link-btn" onClick={() => removeRating(t.x.id)}>Delete</button>}
                 </div>
                 <PersonRating x={t.x} />
               </li>
@@ -168,10 +171,12 @@ export function RestaurantDetail() {
         </ol>
 
         <p className="muted small center">Added by {nameOf(r.created_by)} on {formatDate(r.created_at)}</p>
-        <div className="form-actions">
-          <Link className="btn secondary block" to={`/restaurant/${r.id}/edit`}>Edit details</Link>
-          <button className="btn danger block" onClick={remove} disabled={busy}>{busy ? 'Deleting…' : 'Delete restaurant'}</button>
-        </div>
+        {!r.linkedFrom && (
+          <div className="form-actions">
+            <Link className="btn secondary block" to={`/restaurant/${r.id}/edit`}>Edit details</Link>
+            <button className="btn danger block" onClick={remove} disabled={busy}>{busy ? 'Deleting…' : 'Delete restaurant'}</button>
+          </div>
+        )}
       </div>
     </div>
   );
@@ -203,10 +208,10 @@ function VisitCard({ v, restaurantId, photos }: { v: Visit; restaurantId: string
         <div className="grow">
           <b>🍽️ Visit · {formatDate(v.visit_date)}</b>
         </div>
-        <Link className="link-btn" to={`/restaurant/${restaurantId}/visit/${v.id}`}>Edit</Link>
+        {v.readOnly ? <span className="muted small">🔗 Partner map</span> : <Link className="link-btn" to={`/restaurant/${restaurantId}/visit/${v.id}`}>Edit</Link>}
       </div>
       {v.ratings.map((x) => <PersonRating key={x.id} x={x} />)}
-      {!iRated && (
+      {!iRated && !v.readOnly && (
         <Link className="btn secondary block join-btn" to={`/restaurant/${restaurantId}/visit/${v.id}?join=1`}>➕ Add your rating & notes</Link>
       )}
       {v.dishes.length > 0 && (

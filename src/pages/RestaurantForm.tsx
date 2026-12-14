@@ -20,7 +20,7 @@ export function RestaurantForm() {
   const isEdit = !!id;
   const navigate = useNavigate();
   const location = useLocation();
-  const { map, refresh, priceBreaks, userId, members, nameOf } = useAppData();
+  const { map, refresh, priceBreaks, userId, members, nameOf, restaurants } = useAppData();
   const geocoding = useMapsLibrary('geocoding');
   const state = (location.state ?? {}) as { draft?: PlaceDraft; reverse?: boolean };
 
@@ -61,7 +61,7 @@ export function RestaurantForm() {
   // Editing: fill the form once the restaurant has loaded.
   useEffect(() => {
     if (isEdit && editing && !loaded) {
-      const { visits: _v, ratings: _rt, latestByUser: _lb, photos: _p, ratingByUser: _r, combinedRating: _c, averageRating: _a, lastVisitDate: _l, id: _id, map_id: _m, created_by: _cb, created_at: _ca, updated_at: _ua, ...rest } = editing;
+      const { visits: _v, ratings: _rt, latestByUser: _lb, photos: _p, ratingByUser: _r, combinedRating: _c, averageRating: _a, lastVisitDate: _l, rowIds: _ri, ownId: _oi, linkedFrom: _lf, id: _id, map_id: _m, created_by: _cb, created_at: _ca, updated_at: _ua, ...rest } = editing;
       setDraft(rest);
       setStatus(editing.status);
       setTagText(editing.tags.join(', '));
@@ -87,6 +87,14 @@ export function RestaurantForm() {
       <div className="page">
         <Header title="Add restaurant" />
         <div className="content"><p>Pick a place from the map first.</p><button className="btn" onClick={() => navigate('/')}>Go to map</button></div>
+      </div>
+    );
+  }
+  if (isEdit && editing?.linkedFrom) {
+    return (
+      <div className="page">
+        <Header title="Edit" />
+        <div className="content"><p>🔗 {editing.name} comes from <b>{editing.linkedFrom.name}</b>, so its details can only be changed on that map.</p></div>
       </div>
     );
   }
@@ -126,7 +134,9 @@ export function RestaurantForm() {
         navigate(`/restaurant/${id}`, { replace: true });
       } else {
         if (payload.google_place_id) {
-          const existing = await api.findByPlaceId(map.id, payload.google_place_id);
+          // Already here (maybe from a partner map shown on this combined map)? Open it instead of adding it twice.
+          const shown = restaurants.find((x) => x.google_place_id === payload.google_place_id);
+          const existing = shown?.id ?? (await api.findByPlaceId(map.id, payload.google_place_id));
           if (existing) {
             leaving.current = true;
             navigate(`/restaurant/${existing}`, { replace: true });

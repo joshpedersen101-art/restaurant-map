@@ -11,9 +11,11 @@ import type { Restaurant } from '../types';
  * Updates their latest rating; if they haven't rated it yet, saves a rating that doesn't count as a visit.
  */
 export function QuickRating({ r, forUser, onClose }: { r: Restaurant; forUser: string; onClose: () => void }) {
-  const { userId, refresh, nameOf } = useAppData();
-  const current = r.latestByUser[forUser] ?? null;
-  const [value, setValue] = useState(current?.overall_rating ?? 7);
+  const { userId, refresh, nameOf, map } = useAppData();
+  // A rating from a partner map shown on this combined map can't be changed here: a new one is saved on this map instead.
+  const latest = r.latestByUser[forUser] ?? null;
+  const current = latest && !latest.readOnly ? latest : null;
+  const [value, setValue] = useState(latest?.overall_rating ?? 7);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isMe = forUser === userId;
@@ -24,7 +26,7 @@ export function QuickRating({ r, forUser, onClose }: { r: Restaurant; forUser: s
     setError(null);
     try {
       if (current) await api.updateRating(current.id, { overall_rating: value });
-      else await api.addRatings(r.id, { [forUser]: { ...defaultRating(), overall_rating: value, notes: null } });
+      else await api.addRatings(await api.ensureOwnRow(map!.id, r), { [forUser]: { ...defaultRating(), overall_rating: value, notes: null } });
       await refresh();
       onClose();
     } catch (e) {
@@ -39,7 +41,9 @@ export function QuickRating({ r, forUser, onClose }: { r: Restaurant; forUser: s
       <p className="muted small">
         {current
           ? current.visit_id ? `Changes the rating from the visit on ${formatDate(current.date)}.` : `Changes the rating from ${formatDate(current.date)}.`
-          : 'Saves a rating without counting a visit.'}
+          : latest && r.linkedFrom
+            ? `Saves a rating on this map only. ${r.linkedFrom.name} isn't changed.`
+            : 'Saves a rating without counting a visit.'}
       </p>
       {error && <p className="small error-text">{error}</p>}
       <div className="row gap">

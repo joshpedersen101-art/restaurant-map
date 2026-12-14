@@ -5,18 +5,18 @@ import { supabase } from '../lib/supabase';
 
 /** First time: start a new shared map, or join your partner's with their code. */
 export function OnboardingPage({ initialCode }: { initialCode?: string }) {
-  const { reloadMap, session, error: loadError } = useAppData();
+  const { switchMap, session, error: loadError } = useAppData();
   const [code, setCode] = useState(initialCode ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const run = async (fn: () => Promise<unknown>) => {
+  const run = async (fn: () => Promise<{ id: string }>) => {
     setBusy(true);
     setError(null);
     try {
-      await fn();
+      const m = await fn();
       location.hash = '#/';
-      await reloadMap();
+      await switchMap(m.id);
     } catch (e) {
       setError((e as Error).message);
     } finally {

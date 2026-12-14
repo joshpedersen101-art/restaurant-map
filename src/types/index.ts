@@ -11,6 +11,14 @@ export interface FoodMap {
   invite_code: string;
   created_by: string | null;
   price_breaks: [number, number, number];
+  /** partner: just two people. group: a combined map anyone can join, which partner maps can be shared into. */
+  kind: 'partner' | 'group';
+}
+
+/** A map linked to the current one: a partner map shown on a combined map, or a combined map a partner map is shared into. */
+export interface MapRef {
+  id: string;
+  name: string;
 }
 
 export interface Dish {
@@ -28,6 +36,8 @@ export interface Photo {
   storage_path: string;
   uploaded_by: string | null;
   created_at: string;
+  /** From a partner map shown on this combined map: view only. */
+  readOnly?: boolean;
 }
 
 /** One person's rating. Either part of a visit, or on its own ("rated it" without counting a visit). */
@@ -48,6 +58,8 @@ export interface Rating {
   updated_at: string;
   /** The visit's date, or rated_on for a rating without a visit. */
   date: string;
+  /** From a partner map shown on this combined map: view only. */
+  readOnly?: boolean;
 }
 
 /** One meal out together: a date, dishes and photos, plus a rating from each person who was there. */
@@ -59,6 +71,8 @@ export interface Visit {
   created_at: string;
   dishes: Dish[];
   ratings: Rating[];
+  /** From a partner map shown on this combined map: view only. */
+  readOnly?: boolean;
 }
 
 export interface RestaurantRow {
@@ -99,6 +113,12 @@ export interface Restaurant extends RestaurantRow {
   /** Average of every rating ever. */
   averageRating: number | null;
   lastVisitDate: string | null;
+  /** Every database row merged into this place (a combined map can show a partner map's row plus its own). */
+  rowIds: string[];
+  /** This map's own row for the place, if it has one (where new ratings and visits go). */
+  ownId: string | null;
+  /** On a combined map: the partner map this place comes from (its details are view only here). */
+  linkedFrom: MapRef | null;
 }
 
 /** Fields that can be filled in from Google or by hand when adding a place. */

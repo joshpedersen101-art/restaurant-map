@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { BottomSheet } from './BottomSheet';
+import { MapSwitcher } from './MapSwitcher';
 import { useFilters } from '../hooks/useFilters';
 import { useAppData } from '../hooks/useAppData';
 import { countActive, EMPTY_FILTERS, type Filters } from '../lib/filters';
@@ -17,6 +18,7 @@ export function FilterBar() {
   return (
     <>
       <div className="chips" role="toolbar" aria-label="Filters">
+        <MapSwitcher />
         <button className={`chip ${n ? 'on' : ''}`} onClick={() => setOpen(true)}>⚙️ Filters{n ? ` (${n})` : ''}</button>
         <button className={`chip ${filters.favoritesOnly ? 'on' : ''}`} aria-pressed={filters.favoritesOnly} onClick={() => set({ favoritesOnly: !filters.favoritesOnly })}>❤️ Favorites</button>
         <button className={`chip ${filters.status === 'want_to_try' ? 'on' : ''}`} aria-pressed={filters.status === 'want_to_try'} onClick={() => set({ status: filters.status === 'want_to_try' ? 'all' : 'want_to_try' })}>🔖 Want to try</button>

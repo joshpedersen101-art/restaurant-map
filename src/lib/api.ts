@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 import { compressImage } from './image';
-import type { Dish, FoodMap, Photo, Profile, Rating, Restaurant, RestaurantDraft, RestaurantRow, Visit } from '../types';
+import type { Dish, FoodMap, MapRef, Photo, Profile, Rating, Restaurant, RestaurantDraft, RestaurantRow, Visit } from '../types';
 
 function check<T>(res: { data: T; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -9,20 +9,40 @@ function check<T>(res: { data: T; error: { message: string } | null }): T {
 
 // ---------- maps & people ----------
 
-/** The map you joined most recently (joining your partner's map switches you to it). */
-export async function getMyMap(userId: string): Promise<FoodMap | null> {
-  const rows = check(
-    await supabase.from('map_members').select('joined_at, maps(id, name, invite_code, created_by, price_breaks)').eq('user_id', userId).order('joined_at', { ascending: false }).limit(1),
-  );
-  return ((rows?.[0] as unknown as { maps: FoodMap } | undefined)?.maps) ?? null;
+const MAP_FIELDS = 'id, name, invite_code, created_by, price_breaks, kind';
+
+/** Every map you're on, most recently joined first. */
+export async function getMyMaps(userId: string): Promise<FoodMap[]> {
+  const rows = check(await supabase.from('map_members').select(`joined_at, maps(${MAP_FIELDS})`).eq('user_id', userId).order('joined_at', { ascending: false }));
+  return ((rows ?? []) as unknown as { maps: FoodMap | null }[]).map((r) => r.maps).filter((m): m is FoodMap => !!m);
 }
 
-export async function createMap(name: string): Promise<FoodMap> {
-  return check(await supabase.rpc('create_map', { p_name: name })) as FoodMap;
+export async function createMap(name: string, kind: FoodMap['kind'] = 'partner'): Promise<FoodMap> {
+  return check(await supabase.rpc('create_map', { p_name: name, p_kind: kind })) as FoodMap;
 }
 
 export async function joinMap(code: string): Promise<FoodMap> {
   return check(await supabase.rpc('join_map', { p_code: code })) as FoodMap;
+}
+
+/** For a combined map: the partner maps shown on it. For a partner map: the combined maps it's shared into. */
+export async function getLinkedMaps(map: FoodMap): Promise<MapRef[]> {
+  const mine = map.kind === 'group' ? 'group_map_id' : 'source_map_id';
+  const other = map.kind === 'group' ? 'source_map_id' : 'group_map_id';
+  const rows = check(await supabase.from('map_links').select(`${other}`).eq(mine, map.id)) as unknown as Record<string, string>[];
+  const ids = rows.map((r) => r[other]);
+  if (!ids.length) return [];
+  const maps = check(await supabase.from('maps').select('id, name').in('id', ids)) as MapRef[];
+  return maps;
+}
+
+/** Show a partner map on a combined map (you must be on both). */
+export async function linkMap(groupId: string, sourceId: string) {
+  check(await supabase.rpc('link_map', { p_group: groupId, p_source: sourceId }));
+}
+
+export async function unlinkMap(groupId: string, sourceId: string) {
+  check(await supabase.from('map_links').delete().eq('group_map_id', groupId).eq('source_map_id', sourceId));
 }
 
 export async function renameMap(id: string, name: string) {
@@ -36,6 +56,14 @@ export async function updatePriceBreaks(id: string, price_breaks: [number, numbe
 export async function getMembers(mapId: string): Promise<Profile[]> {
   const rows = check(await supabase.from('map_members').select('user_id, profiles(id, display_name)').eq('map_id', mapId));
   return (rows as unknown as { profiles: Profile }[]).map((r) => r.profiles).filter(Boolean);
+}
+
+/** Everyone on any of these maps (for showing names). */
+export async function getPeople(mapIds: string[]): Promise<Profile[]> {
+  const rows = check(await supabase.from('map_members').select('user_id, profiles(id, display_name)').in('map_id', mapIds));
+  const seen = new Map<string, Profile>();
+  for (const r of rows as unknown as { profiles: Profile | null }[]) if (r.profiles) seen.set(r.profiles.id, r.profiles);
+  return [...seen.values()];
 }
 
 export async function updateDisplayName(userId: string, display_name: string) {
@@ -52,19 +80,21 @@ type RawRestaurant = RestaurantRow & { visits: RawVisit[] | null; ratings: RawRa
 
 const num = (x: unknown) => (x == null ? null : Number(x));
 
-export function enrich(raw: RawRestaurant): Restaurant {
+export function enrich(raw: RawRestaurant, readOnlyRows: Set<string> = new Set()): Restaurant {
+  const ro = (restaurantId: string) => readOnlyRows.has(restaurantId);
   const visitDate = new Map((raw.visits ?? []).map((v) => [v.id, v.visit_date]));
   const ratings: Rating[] = (raw.ratings ?? [])
-    .map((x) => ({ ...x, overall_rating: Number(x.overall_rating), food_rating: num(x.food_rating), service_rating: num(x.service_rating), atmosphere_rating: num(x.atmosphere_rating), value_rating: num(x.value_rating), date: (x.visit_id && visitDate.get(x.visit_id)) || x.rated_on }))
+    .map((x) => ({ ...x, overall_rating: Number(x.overall_rating), food_rating: num(x.food_rating), service_rating: num(x.service_rating), atmosphere_rating: num(x.atmosphere_rating), value_rating: num(x.value_rating), date: (x.visit_id && visitDate.get(x.visit_id)) || x.rated_on, readOnly: ro(x.restaurant_id) }))
     .sort((a, b) => b.date.localeCompare(a.date) || b.updated_at.localeCompare(a.updated_at));
   const visits: Visit[] = (raw.visits ?? [])
     .map((v) => ({
       ...v,
+      readOnly: ro(v.restaurant_id),
       dishes: (v.dishes ?? []).map((d) => ({ ...d, rating: num(d.rating) })),
       ratings: ratings.filter((x) => x.visit_id === v.id),
     }))
     .sort((a, b) => b.visit_date.localeCompare(a.visit_date) || b.created_at.localeCompare(a.created_at));
-  const photos = [...(raw.photos ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const photos = (raw.photos ?? []).map((p) => ({ ...p, readOnly: ro(p.restaurant_id) })).sort((a, b) => b.created_at.localeCompare(a.created_at));
   const latestByUser: Record<string, Rating> = {};
   for (const x of ratings) if (!(x.user_id in latestByUser)) latestByUser[x.user_id] = x;
   const ratingByUser = Object.fromEntries(Object.entries(latestByUser).map(([k, x]) => [k, x.overall_rating]));
@@ -80,12 +110,68 @@ export function enrich(raw: RawRestaurant): Restaurant {
     combinedRating: avg(Object.values(ratingByUser)),
     averageRating: avg(ratings.map((x) => x.overall_rating)),
     lastVisitDate: visits[0]?.visit_date ?? null,
+    rowIds: [raw.id],
+    ownId: raw.id,
+    linkedFrom: null,
   };
 }
 
-export async function listRestaurants(mapId: string): Promise<Restaurant[]> {
-  const rows = check(await supabase.from('restaurants').select(SELECT_ALL).eq('map_id', mapId));
-  return (rows as RawRestaurant[]).map(enrich);
+/** Same place on two maps? Google's place id, or else the name and spot. */
+const placeKey = (r: RestaurantRow) => r.google_place_id || `${r.name.trim().toLowerCase()}|${r.lat.toFixed(4)}|${r.lng.toFixed(4)}`;
+
+/**
+ * Load a map's places. On a combined map, the linked partner maps' places come too, merged with this
+ * map's own row for the same place: details, visits and ratings from the partner map (view only),
+ * plus any ratings and visits people added on the combined map.
+ */
+export async function listRestaurants(map: FoodMap, linked: MapRef[] = []): Promise<Restaurant[]> {
+  const ids = [map.id, ...linked.map((m) => m.id)];
+  const rows = check(await supabase.from('restaurants').select(SELECT_ALL).in('map_id', ids)) as RawRestaurant[];
+  const own = rows.filter((r) => r.map_id === map.id);
+  const others = rows.filter((r) => r.map_id !== map.id);
+  if (!others.length) return own.map((r) => enrich(r));
+
+  const mapName = new Map(linked.map((m) => [m.id, m]));
+  const groups = new Map<string, { base: RawRestaurant; rows: RawRestaurant[] }>();
+  for (const r of others) {
+    const k = placeKey(r);
+    const g = groups.get(k);
+    if (g) g.rows.push(r);
+    else groups.set(k, { base: r, rows: [r] });
+  }
+  const out: Restaurant[] = [];
+  for (const r of own) {
+    const g = groups.get(placeKey(r));
+    if (g && !g.rows.some((x) => x.map_id === map.id)) g.rows.push(r);
+    else out.push(enrich(r));
+  }
+  for (const { base, rows: rs } of groups.values()) {
+    const ownRow = rs.find((x) => x.map_id === map.id) ?? null;
+    const readOnly = new Set(rs.filter((x) => x.map_id !== map.id).map((x) => x.id));
+    const merged: RawRestaurant = {
+      ...base,
+      status: rs.some((x) => x.status === 'visited') ? 'visited' : base.status,
+      visits: rs.flatMap((x) => x.visits ?? []),
+      ratings: rs.flatMap((x) => x.ratings ?? []),
+      photos: rs.flatMap((x) => x.photos ?? []),
+    };
+    const e = enrich(merged, readOnly);
+    out.push({ ...e, id: ownRow?.id ?? base.id, rowIds: rs.map((x) => x.id), ownId: ownRow?.id ?? null, linkedFrom: mapName.get(base.map_id) ?? { id: base.map_id, name: 'a partner map' } });
+  }
+  return out;
+}
+
+/** The fields that describe the place itself (copied when a combined map needs its own row for a linked place). */
+export function placeFields(r: RestaurantRow): RestaurantDraft {
+  const { google_place_id, name, address, city, region, country, lat, lng, cuisine, tags, price_level, phone, website } = r;
+  return { google_place_id, name, address, city, region, country, lat, lng, cuisine, tags, price_level, phone, website, status: 'visited', is_favorite: false };
+}
+
+/** The row on this map that new ratings and visits for the place go on, creating it for a linked place. */
+export async function ensureOwnRow(mapId: string, r: Restaurant): Promise<string> {
+  if (r.ownId) return r.ownId;
+  const row = await createRestaurant(mapId, placeFields(r));
+  return row.id;
 }
 
 export async function findByPlaceId(mapId: string, placeId: string): Promise<string | null> {
