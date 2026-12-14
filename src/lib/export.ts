@@ -24,14 +24,14 @@ const dishList = (dishes: Restaurant['visits'][number]['dishes']) =>
   dishes.map((d) => `${d.name}${d.rating != null ? ` (${d.rating}/10)` : ''}`).join('; ');
 
 export function exportCSV(restaurants: Restaurant[], nameOf: (id: string) => string) {
-  const cols = ['restaurant', 'status', 'cuisine', 'price', 'address', 'city', 'region', 'country', 'lat', 'lng', 'favorite', 'tags', 'date', 'counted_as_visit', 'person', 'rating', 'food', 'service', 'atmosphere', 'value', 'notes', 'dishes'];
+  const cols = ['restaurant', 'status', 'cuisine', 'price', 'address', 'city', 'region', 'country', 'lat', 'lng', 'favorite', 'tags', 'place_notes', 'date', 'counted_as_visit', 'person', 'rating', 'food', 'service', 'atmosphere', 'value', 'notes', 'dishes'];
   const esc = (v: unknown) => {
     const s = v == null ? '' : String(v);
     return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const rows: unknown[][] = [];
   for (const r of restaurants) {
-    const base = [r.name, r.status, r.cuisine, r.price_level, r.address, r.city, r.region, r.country, r.lat, r.lng, r.is_favorite, r.tags.join('; ')];
+    const base = [r.name, r.status, r.cuisine, r.price_level, r.address, r.city, r.region, r.country, r.lat, r.lng, r.is_favorite, r.tags.join('; '), r.notes];
     if (!r.ratings.length && !r.visits.length) rows.push([...base, '', '', '', '', '', '', '', '', '', '']);
     // One row per rating; a visit nobody rated still gets a row for its dishes.
     for (const v of r.visits.filter((v) => v.ratings.length === 0)) {

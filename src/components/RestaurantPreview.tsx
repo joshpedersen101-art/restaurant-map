@@ -19,7 +19,8 @@ export function RestaurantPreview({ r }: { r: Restaurant }) {
   const formatPrice = useFormatPrice();
   const [ratingFor, setRatingFor] = useState<string | null>(null);
   useEffect(() => setRatingFor(null), [r.id]);
-  const latestNote = r.ratings.find((x) => x.notes?.trim())?.notes ?? null;
+  // Want to try: your notes about the place. Been there: the latest thing someone wrote in a rating.
+  const latestNote = (r.status === 'want_to_try' ? r.notes : r.ratings.find((x) => x.notes?.trim())?.notes ?? r.notes) || null;
   const people = [...members].sort((a, b) => (a.id === userId ? -1 : b.id === userId ? 1 : 0));
   const toggle = (uid: string) => setRatingFor((cur) => (cur === uid ? null : uid));
 

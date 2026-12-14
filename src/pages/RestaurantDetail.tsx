@@ -100,6 +100,7 @@ export function RestaurantDetail() {
         </div>
 
         {r.tags.length > 0 && <div className="tags">{r.tags.map((t) => <span key={t} className="pill">{t}</span>)}</div>}
+        {r.notes && <p className="place-notes">📝 {r.notes}</p>}
 
         {r.status === 'visited' && (
           <div className="ratings-row">

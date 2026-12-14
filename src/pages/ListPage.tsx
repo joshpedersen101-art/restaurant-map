@@ -41,7 +41,7 @@ export function ListPage() {
   const list = useMemo(() => {
     let xs = applyFilters(restaurants, filters, userId);
     const q = query.trim().toLowerCase();
-    if (q) xs = xs.filter((r) => [r.name, r.city, r.cuisine, r.address, ...r.tags, ...r.ratings.map((x) => x.notes ?? '')].some((s) => s?.toLowerCase().includes(q)));
+    if (q) xs = xs.filter((r) => [r.name, r.city, r.cuisine, r.address, r.notes, ...r.tags, ...r.ratings.map((x) => x.notes ?? '')].some((s) => s?.toLowerCase().includes(q)));
     if (mode === 'rankings') {
       xs = xs.filter((r) => r.status === 'visited' && scoreOf(r) != null);
       if (scope !== 'all' && scopeValue) xs = xs.filter((r) => (r[scope] ?? '') === scopeValue);

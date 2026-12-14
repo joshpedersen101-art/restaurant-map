@@ -414,3 +414,4 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .person-rating-head { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
 .rating-only .person-rating { border-top: none; padding-top: 4px; }
 .price-hint { margin: -6px 0 0; text-align: right; }
+.place-notes { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin: 10px 0; white-space: pre-wrap; line-height: 1.45; }

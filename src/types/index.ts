@@ -79,6 +79,7 @@ export interface RestaurantRow {
   website: string | null;
   is_favorite: boolean;
   status: Status;
+  notes: string | null; // about the place itself, e.g. why it's on the want-to-try list
   created_by: string | null;
   created_at: string;
   updated_at: string;

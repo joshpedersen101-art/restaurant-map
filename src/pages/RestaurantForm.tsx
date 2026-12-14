@@ -5,7 +5,7 @@ import { Header } from '../components/Header';
 import { emptyVisit, VisitFields, type VisitState } from '../components/VisitFields';
 import { UnsavedChangesPrompt } from '../components/UnsavedChangesPrompt';
 import { RatingSlider } from '../components/Rating';
-import { defaultRating } from '../components/RatingFields';
+import { defaultRating, NotesField } from '../components/RatingFields';
 import { useAppData, useRestaurant } from '../hooks/useAppData';
 import * as api from '../lib/api';
 import { CUISINES } from '../lib/config';
@@ -104,6 +104,7 @@ export function RestaurantForm() {
       name: draft.name.trim(),
       cuisine: draft.cuisine?.trim() || null,
       tags: tagText.split(',').map((t) => t.trim()).filter(Boolean),
+      notes: draft.notes?.trim() || null,
       status,
     };
     try {
@@ -205,6 +206,16 @@ export function RestaurantForm() {
           <span>Tags <span className="muted small">(separate with commas)</span></span>
           <input value={tagText} onChange={(e) => setTagText(e.target.value)} placeholder="date night, spicy, kid friendly" />
         </label>
+
+        {(status === 'want_to_try' || draft.notes) && (
+          <NotesField
+            value={draft.notes ?? ''}
+            onChange={(notes) => set({ notes })}
+            keepWords={[draft.name ?? '']}
+            label={status === 'want_to_try' ? 'Notes' : 'Notes about this place'}
+            placeholder="Why you want to try it, who recommended it, what to order…"
+          />
+        )}
 
         <label className="toggle">
           <input type="checkbox" checked={!!draft.is_favorite} onChange={(e) => set({ is_favorite: e.target.checked })} />
