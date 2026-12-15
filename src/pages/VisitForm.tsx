@@ -147,6 +147,7 @@ export function VisitForm() {
             onChange={setState}
             restaurantName={r.name}
             initialPerson={who ?? (joining ? userId : null)}
+            savedPhotos={r.photos.filter((p) => p.visit_id === (existing?.id ?? sameDay?.id ?? '-'))}
             alreadyRated={sameDay ? Object.fromEntries(sameDay.ratings.map((x) => [x.user_id, x.overall_rating])) : undefined}
           />
         )}

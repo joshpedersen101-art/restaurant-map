@@ -516,3 +516,4 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .link-item { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 12px; background: var(--surface-2); }
 .danger-text { color: var(--danger); }
 .linked-note { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; font-size: 0.9rem; }
+.saved-thumbs { margin-top: 0; padding-top: 6px; }

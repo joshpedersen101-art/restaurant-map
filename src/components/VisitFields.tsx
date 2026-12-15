@@ -1,5 +1,9 @@
 import { useState } from 'react';
 import { PhotoPicker } from './PhotoPicker';
+import { PhotoImg } from './PhotoImg';
+import { useAppData } from '../hooks/useAppData';
+import * as api from '../lib/api';
+import type { Photo } from '../types';
 import { defaultRating, RatingsEditor } from './RatingFields';
 import type { DishInput, RatingDrafts } from '../lib/api';
 import { formatDate, todayISO } from '../lib/format';
@@ -28,15 +32,31 @@ export function visitSnapshot(v: VisitState) {
  * Date, everyone's ratings, dishes and photos.
  * With `asVisit` off (rating without a visit), only the ratings and photos are shown.
  */
-export function VisitFields({ value, onChange, restaurantName = '', asVisit = true, alreadyRated, initialPerson }: {
+export function VisitFields({ value, onChange, restaurantName = '', asVisit = true, alreadyRated, initialPerson, savedPhotos = [] }: {
   value: VisitState;
   onChange: (v: VisitState) => void;
   restaurantName?: string;
   asVisit?: boolean;
   alreadyRated?: Record<string, number>;
   initialPerson?: string | null;
+  /** Photos already saved on this visit (editing). */
+  savedPhotos?: Photo[];
 }) {
   const { dishes, files } = value;
+  const { refresh, nameOf } = useAppData();
+  const removeSaved = async (p: Photo) => {
+    if (!confirm('Delete this photo?')) return;
+    try {
+      await api.deletePhoto(p);
+      await refresh();
+    } catch (e) {
+      alert((e as Error).message);
+    }
+  };
+  const photoCount = savedPhotos.length + files.length;
+  const photoSummary = photoCount === 0
+    ? 'None yet'
+    : [savedPhotos.length && `${savedPhotos.length} saved`, files.length && `${files.length} new`].filter(Boolean).join(' · ');
   const [open, setOpen] = useState<'dishes' | 'photos' | null>(null);
   const setDish = (i: number, patch: Partial<DishInput>) => onChange({ ...value, dishes: dishes.map((d, j) => (j === i ? { ...d, ...patch } : d)) });
   const addDish = () => onChange({ ...value, dishes: [...dishes, { name: '', rating: null, would_order_again: null }] });
@@ -101,14 +121,24 @@ export function VisitFields({ value, onChange, restaurantName = '', asVisit = tr
           <span className="extras-icon" aria-hidden>📷</span>
           <div className="extras-text">
             <b>Photos</b>
-            <span className="muted small">{files.length ? `${files.length} new photo${files.length === 1 ? '' : 's'}` : 'None yet'}</span>
+            <span className="muted small">{photoSummary}</span>
           </div>
           <button type="button" className="extras-btn" aria-expanded={open === 'photos'} onClick={() => toggle('photos')}>
-            {open === 'photos' ? 'Done' : files.length ? 'Edit' : 'Add'}
+            {open === 'photos' ? 'Done' : photoCount ? 'View & add' : 'Add'}
           </button>
         </div>
         {open === 'photos' && (
           <div className="extras-body">
+            {savedPhotos.length > 0 && (
+              <div className="thumbs saved-thumbs">
+                {savedPhotos.map((p) => (
+                  <div key={p.id} className="thumb">
+                    <PhotoImg photo={p} className="thumb-img" alt={`Photo from ${nameOf(p.uploaded_by)}`} />
+                    {!p.readOnly && <button type="button" className="thumb-remove" aria-label="Delete photo" onClick={() => removeSaved(p)}>×</button>}
+                  </div>
+                ))}
+              </div>
+            )}
             <PhotoPicker files={files} onChange={(f) => onChange({ ...value, files: f })} />
           </div>
         )}
