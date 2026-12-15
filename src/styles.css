@@ -517,3 +517,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .danger-text { color: var(--danger); }
 .linked-note { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; font-size: 0.9rem; }
 .saved-thumbs { margin-top: 0; padding-top: 6px; }
+.preview-carousel .carousel-img, .preview-carousel .photo-placeholder { height: 180px; }
+.preview-hero { height: 96px; font-size: 3rem; }
+.preview-title { margin: 0 0 2px; }
+.preview .pill { margin-top: 6px; }

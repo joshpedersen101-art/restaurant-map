@@ -4,19 +4,19 @@ import { AdvancedMarker, ColorScheme, Map } from '@vis.gl/react-google-maps';
 import { Header } from '../components/Header';
 import { PhotoImg } from '../components/PhotoImg';
 import { RatingBadge, SubRatingDisplay } from '../components/Rating';
+import { RatingsRow } from '../components/RatingsRow';
 import { useFormatPrice, useAppData, useRestaurant } from '../hooks/useAppData';
 import { useSettings } from '../hooks/useSettings';
 import * as api from '../lib/api';
 import { config } from '../lib/config';
 import { cuisineEmoji } from '../lib/cuisine';
 import { directionsUrl, formatDate, formatRating } from '../lib/format';
-import { ratingEditorPath } from '../lib/routes';
 import type { Photo, Rating, Visit } from '../types';
 
 export function RestaurantDetail() {
   const { id } = useParams();
   const r = useRestaurant(id);
-  const { userId, members, nameOf, refresh, dataLoading } = useAppData();
+  const { nameOf, refresh, dataLoading } = useAppData();
   const { isDark } = useSettings();
   const formatPrice = useFormatPrice();
   const navigate = useNavigate();
@@ -31,8 +31,6 @@ export function RestaurantDetail() {
     );
   }
 
-  const people = [...members].sort((a, b) => (a.id === userId ? -1 : b.id === userId ? 1 : 0));
-  const editRating = (uid: string) => navigate(ratingEditorPath(r, uid));
   // Timeline: visits and ratings-without-a-visit, newest first.
   const timeline = [
     ...r.visits.map((v) => ({ kind: 'visit' as const, date: v.visit_date, at: v.created_at, v })),
@@ -100,15 +98,7 @@ export function RestaurantDetail() {
         )}
 
         {r.status === 'visited' && (
-          <div className="ratings-row">
-            {people.map((p) => (
-              <button key={p.id} className="rating-cell tappable" onClick={() => editRating(p.id)} aria-label={`Edit ${nameOf(p.id)}'s rating`}>
-                <RatingBadge value={r.ratingByUser[p.id]} size="lg" label={`${nameOf(p.id)}'s rating`} />
-                <span className="cell-name">{nameOf(p.id)} <span className="edit-hint" aria-hidden>✎</span></span>
-              </button>
-            ))}
-            <div className="rating-cell"><RatingBadge value={r.combinedRating} size="lg" label="Combined rating" /><span>Combined</span></div>
-          </div>
+          <RatingsRow r={r} />
         )}
         {r.ratings.length > 1 && (
           <p className="muted small center">
