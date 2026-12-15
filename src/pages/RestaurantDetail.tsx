@@ -39,11 +39,6 @@ export function RestaurantDetail() {
     ...r.visits.map((v) => ({ kind: 'visit' as const, date: v.visit_date, at: v.created_at, v })),
     ...r.ratings.filter((x) => !x.visit_id).map((x) => ({ kind: 'rating' as const, date: x.date, at: x.created_at, x })),
   ].sort((a, b) => b.date.localeCompare(a.date) || b.at.localeCompare(a.at));
-  const removeRating = async (id: string) => {
-    if (!confirm('Delete this rating?')) return;
-    await api.deleteRating(id);
-    await refresh();
-  };
 
   const toggleFavorite = async () => {
     await api.updateRestaurant(r.id, { is_favorite: !r.is_favorite });
@@ -162,9 +157,9 @@ export function RestaurantDetail() {
                     <b>⭐ Rating</b>
                     <div className="muted small">{formatDate(t.x.date)} · not a visit</div>
                   </div>
-                  {!t.x.readOnly && <button className="link-btn" onClick={() => removeRating(t.x.id)}>Delete</button>}
+                  {!t.x.readOnly && <Link className="link-btn" to={`/restaurant/${r.id}/rating/${t.x.id}`}>Edit</Link>}
                 </div>
-                <PersonRating x={t.x} />
+                <PersonRating x={t.x} photos={r.photos.filter((p) => !p.visit_id && p.uploaded_by === t.x.user_id && p.restaurant_id === t.x.restaurant_id)} />
               </li>
             ),
           )}
@@ -182,7 +177,7 @@ export function RestaurantDetail() {
   );
 }
 
-function PersonRating({ x }: { x: Rating }) {
+function PersonRating({ x, photos = [] }: { x: Rating; photos?: Photo[] }) {
   const { nameOf } = useAppData();
   return (
     <div className="person-rating">
@@ -195,6 +190,7 @@ function PersonRating({ x }: { x: Rating }) {
       <SubRatingDisplay label="Atmosphere" value={x.atmosphere_rating} />
       <SubRatingDisplay label="Value" value={x.value_rating} />
       {x.notes && <p className="notes">{x.notes}</p>}
+      {photos.length > 0 && <div className="thumbs">{photos.map((p) => <PhotoImg key={p.id} photo={p} className="thumb-img" />)}</div>}
     </div>
   );
 }
@@ -202,6 +198,7 @@ function PersonRating({ x }: { x: Rating }) {
 function VisitCard({ v, restaurantId, photos }: { v: Visit; restaurantId: string; photos: Photo[] }) {
   const { userId } = useAppData();
   const iRated = v.ratings.some((x) => x.user_id === userId);
+  const otherPhotos = photos.filter((p) => !v.ratings.some((x) => x.user_id === p.uploaded_by));
   return (
     <li className="card visit">
       <div className="visit-head">
@@ -210,7 +207,8 @@ function VisitCard({ v, restaurantId, photos }: { v: Visit; restaurantId: string
         </div>
         {v.readOnly ? <span className="muted small">🔗 Partner map</span> : <Link className="link-btn" to={`/restaurant/${restaurantId}/visit/${v.id}`}>Edit</Link>}
       </div>
-      {v.ratings.map((x) => <PersonRating key={x.id} x={x} />)}
+      {/* Each person's photos go under their own rating; photos from someone who didn't rate go at the bottom. */}
+      {v.ratings.map((x) => <PersonRating key={x.id} x={x} photos={photos.filter((p) => p.uploaded_by === x.user_id)} />)}
       {!iRated && !v.readOnly && (
         <Link className="btn secondary block join-btn" to={`/restaurant/${restaurantId}/visit/${v.id}?join=1`}>➕ Add your rating & notes</Link>
       )}
@@ -224,8 +222,8 @@ function VisitCard({ v, restaurantId, photos }: { v: Visit; restaurantId: string
           ))}
         </ul>
       )}
-      {photos.length > 0 && (
-        <div className="thumbs">{photos.map((p) => <PhotoImg key={p.id} photo={p} className="thumb-img" />)}</div>
+      {otherPhotos.length > 0 && (
+        <div className="thumbs">{otherPhotos.map((p) => <PhotoImg key={p.id} photo={p} className="thumb-img" />)}</div>
       )}
     </li>
   );

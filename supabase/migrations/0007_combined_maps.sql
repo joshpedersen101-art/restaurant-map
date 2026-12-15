@@ -64,7 +64,7 @@ create policy "photos_write" on public.photos for all
 
 drop policy "photos_storage_select" on storage.objects;
 create policy "photos_storage_select" on storage.objects for select using (
-  bucket_id = 'photos' and exists (select 1 from public.maps m where m.id::text = (storage.foldername(name))[1] and public.can_view_map(m.id))
+  bucket_id = 'photos' and exists (select 1 from public.maps m where m.id::text = (storage.foldername(objects.name))[1] and public.can_view_map(m.id))
 );
 
 -- Links: either side can see them and unlink; linking goes through link_map().

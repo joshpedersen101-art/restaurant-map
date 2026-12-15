@@ -138,13 +138,14 @@ export function suggestedOverall(r: RatingInput): number | null {
 }
 
 /** The selected person's rating: big score, slider, food/service/vibe/value chips, notes. */
-function RatingPanel({ value, onChange, name, isMe, onRemove, keepWords }: {
+export function RatingPanel({ value, onChange, name, isMe, onRemove, keepWords, removeLabel }: {
   value: RatingInput;
   onChange: (v: RatingInput) => void;
   name: string;
   isMe: boolean;
   onRemove: () => void;
   keepWords: string[];
+  removeLabel?: string;
 }) {
   const set = (patch: Partial<RatingInput>) => onChange({ ...value, ...patch });
   const [openSub, setOpenSub] = useState<SubKey | null>(null);
@@ -214,7 +215,7 @@ function RatingPanel({ value, onChange, name, isMe, onRemove, keepWords }: {
         placeholder={isMe ? 'What you ordered, what to get next time…' : 'What they thought…'}
       />
       <button type="button" className="link-btn small remove-rating" onClick={onRemove}>
-        Remove {isMe ? 'your' : `${name}'s`} rating
+        {removeLabel ?? `Remove ${isMe ? 'your' : `${name}'s`} rating`}
       </button>
     </div>
   );
@@ -224,8 +225,10 @@ function RatingPanel({ value, onChange, name, isMe, onRemove, keepWords }: {
  * Everyone's ratings, one person at a time: a row of names on top (with their score),
  * tap one to rate as them, or "+ Name" to start their rating.
  */
-export function RatingsEditor({ value, onChange, keepWords = [], alreadyRated = {} }: {
+export function RatingsEditor({ value, onChange, keepWords = [], alreadyRated = {}, initialPerson }: {
   value: RatingDrafts;
+  /** Open on this person's rating (e.g. you tapped their score on the map). */
+  initialPerson?: string | null;
   onChange: (v: RatingDrafts) => void;
   keepWords?: string[];
   /** People who already rated the visit this will be added to (shown, not editable here). */
@@ -237,7 +240,9 @@ export function RatingsEditor({ value, onChange, keepWords = [], alreadyRated = 
   const label = (uid: string) => (uid === userId ? 'You' : nameOf(uid));
 
   const firstWithDraft = () => people.find((p) => value[p.id])?.id ?? null;
-  const [selected, setSelected] = useState<string | null>(() => (userId && value[userId] ? userId : firstWithDraft()));
+  const [selected, setSelected] = useState<string | null>(() =>
+    initialPerson && value[initialPerson] ? initialPerson : userId && value[userId] ? userId : firstWithDraft(),
+  );
   // Keep the selection on someone who has a rating (e.g. after a remove, or once the visit loads).
   const selectedId = selected && (value[selected] || selected in alreadyRated) ? selected : firstWithDraft();
   useEffect(() => {

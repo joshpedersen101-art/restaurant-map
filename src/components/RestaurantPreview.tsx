@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useFormatPrice, useAppData } from '../hooks/useAppData';
 import { useGeolocation } from '../hooks/useGeolocation';
@@ -7,7 +6,6 @@ import { directionsUrl, distanceKm, formatDate, formatDistance, formatRating, is
 import { cuisineEmoji } from '../lib/cuisine';
 import { PhotoImg } from './PhotoImg';
 import { RatingBadge } from './Rating';
-import { QuickRating } from './QuickRating';
 import type { Restaurant } from '../types';
 
 /** What you see after tapping a pin. */
@@ -17,12 +15,16 @@ export function RestaurantPreview({ r }: { r: Restaurant }) {
   const { position } = useGeolocation();
   const { units } = useSettings();
   const formatPrice = useFormatPrice();
-  const [ratingFor, setRatingFor] = useState<string | null>(null);
-  useEffect(() => setRatingFor(null), [r.id]);
   // Want to try: your notes about the place. Been there: the latest thing someone wrote in a rating.
   const latestNote = (r.status === 'want_to_try' ? r.notes : r.ratings.find((x) => x.notes?.trim())?.notes ?? r.notes) || null;
   const people = [...members].sort((a, b) => (a.id === userId ? -1 : b.id === userId ? 1 : 0));
-  const toggle = (uid: string) => setRatingFor((cur) => (cur === uid ? null : uid));
+  // Tap a score → the full editor for it (score, stars, notes, photos): their latest visit, or their rating
+  // without a visit, or a new visit with their rating started if they haven't rated it here yet.
+  const editRating = (uid: string) => {
+    const x = r.latestByUser[uid];
+    if (x && !x.readOnly) navigate(x.visit_id ? `/restaurant/${r.id}/visit/${x.visit_id}?who=${uid}` : `/restaurant/${r.id}/rating/${x.id}`);
+    else navigate(`/restaurant/${r.id}/visit?who=${uid}`);
+  };
 
   return (
     <div className="preview">
@@ -44,13 +46,12 @@ export function RestaurantPreview({ r }: { r: Restaurant }) {
       {r.status === 'visited' && (
         <div className="preview-ratings">
           {people.map((p) => (
-            <button key={p.id} className={`rating-link ${ratingFor === p.id ? 'on' : ''}`} onClick={() => toggle(p.id)} aria-label={`Change ${nameOf(p.id)}'s rating`}>
+            <button key={p.id} className="rating-link" onClick={() => editRating(p.id)} aria-label={`Edit ${nameOf(p.id)}'s rating`}>
               {nameOf(p.id)}: <b>{formatRating(r.ratingByUser[p.id])}</b> <span className="edit-hint" aria-hidden>✎</span>
             </button>
           ))}
         </div>
       )}
-      {r.status === 'visited' && ratingFor && <QuickRating key={`${r.id}-${ratingFor}`} r={r} forUser={ratingFor} onClose={() => setRatingFor(null)} />}
       {latestNote && <p className="preview-notes">“{latestNote.length > 160 ? latestNote.slice(0, 160) + '…' : latestNote}”</p>}
       <div className="row gap wrap">
         <button className="btn" onClick={() => navigate(`/restaurant/${r.id}`)}>View details</button>

@@ -17,15 +17,19 @@ export function VisitForm() {
   const { id, visitId } = useParams();
   const [params] = useSearchParams();
   const joining = params.get('join') === '1';
+  // ?who=<user id>: open on that person's rating (you tapped their score on the map).
+  const who = params.get('who');
   const r = useRestaurant(id);
   const { map, refresh, userId, nameOf } = useAppData();
   const navigate = useNavigate();
-  const [state, setState] = useState<VisitState>(() => emptyVisit(userId));
+  // A new visit starts with your rating, or with just theirs if you tapped someone else's score.
+  const startVisit = (): VisitState => (who && who !== userId ? { ...emptyVisit(userId), ratings: { [who]: defaultRating() } } : emptyVisit(userId));
+  const [state, setState] = useState<VisitState>(startVisit);
   const [loaded, setLoaded] = useState(!visitId);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const existing = r?.visits.find((v) => v.id === visitId);
-  const [baseline, setBaseline] = useState<string | null>(() => (visitId ? null : visitSnapshot(emptyVisit(userId))));
+  const [baseline, setBaseline] = useState<string | null>(() => (visitId ? null : visitSnapshot(startVisit())));
   const leaving = useRef(false);
   const original = useRef<VisitState | null>(null); // what the visit looked like when you opened it
   const dirty = baseline != null && !leaving.current && visitSnapshot(state) !== baseline;
@@ -47,10 +51,12 @@ export function VisitForm() {
       original.current = { ...loadedState, ratings: { ...loadedState.ratings } };
       // Joining: start your rating right away.
       if (joining && userId && !ratings[userId]) loadedState.ratings = { ...ratings, [userId]: defaultRating() };
+      // Tapped someone's score who isn't on this visit yet: start theirs.
+      else if (who && !ratings[who]) loadedState.ratings = { ...ratings, [who]: defaultRating() };
       setState(loadedState);
       setLoaded(true);
     }
-  }, [existing, loaded, joining, userId]);
+  }, [existing, loaded, joining, userId, who]);
 
   if (!r || !map) return <div className="page"><Header title="Visit" /><div className="content muted">Loading…</div></div>;
   if (existing?.readOnly) {
@@ -140,6 +146,7 @@ export function VisitForm() {
             value={state}
             onChange={setState}
             restaurantName={r.name}
+            initialPerson={who ?? (joining ? userId : null)}
             alreadyRated={sameDay ? Object.fromEntries(sameDay.ratings.map((x) => [x.user_id, x.overall_rating])) : undefined}
           />
         )}

@@ -28,12 +28,13 @@ export function visitSnapshot(v: VisitState) {
  * Date, everyone's ratings, dishes and photos.
  * With `asVisit` off (rating without a visit), only the ratings and photos are shown.
  */
-export function VisitFields({ value, onChange, restaurantName = '', asVisit = true, alreadyRated }: {
+export function VisitFields({ value, onChange, restaurantName = '', asVisit = true, alreadyRated, initialPerson }: {
   value: VisitState;
   onChange: (v: VisitState) => void;
   restaurantName?: string;
   asVisit?: boolean;
   alreadyRated?: Record<string, number>;
+  initialPerson?: string | null;
 }) {
   const { dishes, files } = value;
   const [open, setOpen] = useState<'dishes' | 'photos' | null>(null);
@@ -60,7 +61,7 @@ export function VisitFields({ value, onChange, restaurantName = '', asVisit = tr
         </div>
       )}
 
-      <RatingsEditor value={value.ratings} onChange={(ratings) => onChange({ ...value, ratings })} keepWords={keepWords} alreadyRated={alreadyRated} />
+      <RatingsEditor value={value.ratings} onChange={(ratings) => onChange({ ...value, ratings })} keepWords={keepWords} alreadyRated={alreadyRated} initialPerson={initialPerson} />
 
       <div className="extras">
         {asVisit && (

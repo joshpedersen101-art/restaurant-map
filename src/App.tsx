@@ -13,6 +13,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { RestaurantDetail } from './pages/RestaurantDetail';
 import { RestaurantForm } from './pages/RestaurantForm';
 import { VisitForm } from './pages/VisitForm';
+import { RatingForm } from './pages/RatingForm';
 import { LoginPage, NewPasswordPage } from './pages/LoginPage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { SetupPage } from './pages/SetupPage';
@@ -74,6 +75,7 @@ function Gate() {
         <Route path="/restaurant/:id/edit" element={<RestaurantForm />} />
         <Route path="/restaurant/:id/visit" element={<VisitForm />} />
         <Route path="/restaurant/:id/visit/:visitId" element={<VisitForm />} />
+        <Route path="/restaurant/:id/rating/:ratingId" element={<RatingForm />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       {showTabs && <TabBar />}
