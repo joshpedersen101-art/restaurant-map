@@ -43,28 +43,14 @@ export function VisitFields({ value, onChange, restaurantName = '', asVisit = tr
   savedPhotos?: Photo[];
 }) {
   const { dishes, files } = value;
-  const { refresh, nameOf, userId } = useAppData();
-  const removeSaved = async (p: Photo) => {
-    if (!confirm('Delete this photo?')) return;
-    try {
-      await api.deletePhoto(p);
-      await refresh();
-    } catch (e) {
-      alert((e as Error).message);
-    }
-  };
-  const photoCount = savedPhotos.length + files.length;
-  const photoSummary = photoCount === 0
-    ? 'None yet'
-    : [savedPhotos.length && `${savedPhotos.length} saved`, files.length && `${files.length} new`].filter(Boolean).join(' · ');
-  const [open, setOpen] = useState<'dishes' | 'photos' | null>(null);
+  const [open, setOpen] = useState<'dishes' | null>(null);
   const setDish = (i: number, patch: Partial<DishInput>) => onChange({ ...value, dishes: dishes.map((d, j) => (j === i ? { ...d, ...patch } : d)) });
   const addDish = () => onChange({ ...value, dishes: [...dishes, { name: '', rating: null, would_order_again: null }] });
   const keepWords = [restaurantName, ...dishes.map((d) => d.name)];
-  const toggle = (which: 'dishes' | 'photos') => {
+  const toggle = (which: 'dishes') => {
     if (open === which) return setOpen(null);
     setOpen(which);
-    if (which === 'dishes' && dishes.length === 0) addDish();
+    if (dishes.length === 0) addDish();
   };
   const dishNames = dishes.map((d) => d.name.trim()).filter(Boolean);
   const isToday = value.visit_date === todayISO();
@@ -117,34 +103,59 @@ export function VisitFields({ value, onChange, restaurantName = '', asVisit = tr
             )}
           </>
         )}
-        <div className="extras-row">
-          <span className="extras-icon" aria-hidden>📷</span>
-          <div className="extras-text">
-            <b>Photos</b>
-            <span className="muted small">{photoSummary}</span>
-          </div>
-          <button type="button" className="extras-btn" aria-expanded={open === 'photos'} onClick={() => toggle('photos')}>
-            {open === 'photos' ? 'Done' : photoCount ? 'View & add' : 'Add'}
-          </button>
-        </div>
-        {open === 'photos' && (
-          <div className="extras-body">
-            {savedPhotos.length > 0 && (
-              <div className="thumbs saved-thumbs">
-                {savedPhotos.map((p) => (
-                  <div key={p.id} className="thumb">
-                    <PhotoImg photo={p} className="thumb-img" alt={`Photo from ${nameOf(p.uploaded_by)}`} />
-                    {/* Only the person who added a photo can delete it. */}
-                    {!p.readOnly && p.uploaded_by === userId && <button type="button" className="thumb-remove" aria-label="Delete photo" onClick={() => removeSaved(p)}>×</button>}
-                  </div>
-                ))}
-              </div>
-            )}
-            {savedPhotos.some((p) => p.uploaded_by !== userId) && <span className="muted small">You can only delete photos you added.</span>}
-            <PhotoPicker files={files} onChange={(f) => onChange({ ...value, files: f })} />
-          </div>
-        )}
+        <PhotosRow files={files} onChange={(f) => onChange({ ...value, files: f })} savedPhotos={savedPhotos} />
       </div>
+    </>
+  );
+}
+
+/** "Photos · 2 saved" row: tap View & add to see saved photos (delete your own) and add new ones. */
+export function PhotosRow({ files, onChange, savedPhotos = [] }: { files: File[]; onChange: (f: File[]) => void; savedPhotos?: Photo[] }) {
+  const { refresh, nameOf, userId } = useAppData();
+  const [open, setOpen] = useState(false);
+  const removeSaved = async (p: Photo) => {
+    if (!confirm('Delete this photo?')) return;
+    try {
+      await api.deletePhoto(p);
+      await refresh();
+    } catch (e) {
+      alert((e as Error).message);
+    }
+  };
+  const count = savedPhotos.length + files.length;
+  const summary = count === 0
+    ? 'None yet'
+    : [savedPhotos.length && `${savedPhotos.length} saved`, files.length && `${files.length} new`].filter(Boolean).join(' · ');
+
+  return (
+    <>
+      <div className="extras-row">
+        <span className="extras-icon" aria-hidden>📷</span>
+        <div className="extras-text">
+          <b>Photos</b>
+          <span className="muted small">{summary}</span>
+        </div>
+        <button type="button" className="extras-btn" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? 'Done' : count ? 'View & add' : 'Add'}
+        </button>
+      </div>
+      {open && (
+        <div className="extras-body">
+          {savedPhotos.length > 0 && (
+            <div className="thumbs saved-thumbs">
+              {savedPhotos.map((p) => (
+                <div key={p.id} className="thumb">
+                  <PhotoImg photo={p} className="thumb-img" alt={`Photo from ${nameOf(p.uploaded_by)}`} />
+                  {/* Only the person who added a photo can delete it. */}
+                  {!p.readOnly && p.uploaded_by === userId && <button type="button" className="thumb-remove" aria-label="Delete photo" onClick={() => removeSaved(p)}>×</button>}
+                </div>
+              ))}
+            </div>
+          )}
+          {savedPhotos.some((p) => p.uploaded_by !== userId) && <span className="muted small">You can only delete photos you added.</span>}
+          <PhotoPicker files={files} onChange={onChange} />
+        </div>
+      )}
     </>
   );
 }

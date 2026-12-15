@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMapsLibrary } from '@vis.gl/react-google-maps';
 import { Header } from '../components/Header';
-import { emptyVisit, VisitFields, type VisitState } from '../components/VisitFields';
+import { emptyVisit, PhotosRow, VisitFields, type VisitState } from '../components/VisitFields';
 import { UnsavedChangesPrompt } from '../components/UnsavedChangesPrompt';
 import { NotesField, RatingsEditor } from '../components/RatingFields';
 import { useAppData, useRestaurant } from '../hooks/useAppData';
@@ -40,11 +40,13 @@ export function RestaurantForm() {
   // Editing: everyone's current score (their latest rating), keyed by user id; null = not rated.
   // Editing: everyone's latest rating (score, stars, notes), keyed by user id; null = not rated.
   const [scores, setScores] = useState<api.RatingDrafts>({});
+  // Editing: new photos to add (they go on the latest visit, if there is one).
+  const [newPhotos, setNewPhotos] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(!isEdit);
   const formSnapshot = () =>
-    JSON.stringify({ draft, status, tagText, asVisit, scores, visit: { ...visitState, files: visitState.files.map((f) => `${f.name}:${f.size}`) } });
+    JSON.stringify({ draft, status, tagText, asVisit, scores, newPhotos: newPhotos.map((f) => `${f.name}:${f.size}`), visit: { ...visitState, files: visitState.files.map((f) => `${f.name}:${f.size}`) } });
   const [baseline, setBaseline] = useState<string | null>(null);
   const leaving = useRef(false);
   // Take the "nothing changed yet" snapshot once the form is filled in (and again after the address lookup).
@@ -135,6 +137,7 @@ export function RestaurantForm() {
             } else if (d) fresh[uid] = d;
           }
           await api.addRatings(id, fresh);
+          if (newPhotos.length) await api.uploadPhotos(map.id, id, editing.visits.find((v) => !v.readOnly)?.id ?? null, newPhotos);
         }
         await refresh();
         leaving.current = true;
@@ -244,7 +247,10 @@ export function RestaurantForm() {
             <h2 className="section-title">Ratings</h2>
             <p className="muted small">Each person's latest rating. Tap a name to change their score, stars or notes.</p>
             <RatingsEditor value={scores} onChange={setScores} keepWords={[draft.name ?? '']} />
-            <p className="muted small">The combined score is worked out from these. Removing a rating deletes it when you save. To add dishes and photos, edit the visit on the restaurant page.</p>
+            <div className="extras">
+              <PhotosRow files={newPhotos} onChange={setNewPhotos} savedPhotos={editing.photos.filter((p) => !p.readOnly)} />
+            </div>
+            <p className="muted small">The combined score is worked out from these. Removing a rating deletes it when you save. New photos go on the latest visit. To change dishes, edit the visit on the restaurant page.</p>
           </>
         )}
 

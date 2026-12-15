@@ -4,6 +4,7 @@ import { useGeolocation } from '../hooks/useGeolocation';
 import { useSettings } from '../hooks/useSettings';
 import { directionsUrl, distanceKm, formatDate, formatDistance, formatRating, isIOS } from '../lib/format';
 import { cuisineEmoji } from '../lib/cuisine';
+import { ratingEditorPath } from '../lib/routes';
 import { PhotoImg } from './PhotoImg';
 import { RatingBadge } from './Rating';
 import type { Restaurant } from '../types';
@@ -20,11 +21,7 @@ export function RestaurantPreview({ r }: { r: Restaurant }) {
   const people = [...members].sort((a, b) => (a.id === userId ? -1 : b.id === userId ? 1 : 0));
   // Tap a score → the full editor for it (score, stars, notes, photos): their latest visit, or their rating
   // without a visit, or a new visit with their rating started if they haven't rated it here yet.
-  const editRating = (uid: string) => {
-    const x = r.latestByUser[uid];
-    if (x && !x.readOnly) navigate(x.visit_id ? `/restaurant/${r.id}/visit/${x.visit_id}?who=${uid}` : `/restaurant/${r.id}/rating/${x.id}`);
-    else navigate(`/restaurant/${r.id}/visit?who=${uid}`);
-  };
+  const editRating = (uid: string) => navigate(ratingEditorPath(r, uid));
 
   return (
     <div className="preview">

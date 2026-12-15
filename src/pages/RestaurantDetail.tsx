@@ -4,13 +4,13 @@ import { AdvancedMarker, ColorScheme, Map } from '@vis.gl/react-google-maps';
 import { Header } from '../components/Header';
 import { PhotoImg } from '../components/PhotoImg';
 import { RatingBadge, SubRatingDisplay } from '../components/Rating';
-import { QuickRating } from '../components/QuickRating';
 import { useFormatPrice, useAppData, useRestaurant } from '../hooks/useAppData';
 import { useSettings } from '../hooks/useSettings';
 import * as api from '../lib/api';
 import { config } from '../lib/config';
 import { cuisineEmoji } from '../lib/cuisine';
 import { directionsUrl, formatDate, formatRating } from '../lib/format';
+import { ratingEditorPath } from '../lib/routes';
 import type { Photo, Rating, Visit } from '../types';
 
 export function RestaurantDetail() {
@@ -21,7 +21,6 @@ export function RestaurantDetail() {
   const formatPrice = useFormatPrice();
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
-  const [ratingFor, setRatingFor] = useState<string | null>(null);
 
   if (!r) {
     return (
@@ -33,7 +32,7 @@ export function RestaurantDetail() {
   }
 
   const people = [...members].sort((a, b) => (a.id === userId ? -1 : b.id === userId ? 1 : 0));
-  const toggleRating = (uid: string) => setRatingFor((cur) => (cur === uid ? null : uid));
+  const editRating = (uid: string) => navigate(ratingEditorPath(r, uid));
   // Timeline: visits and ratings-without-a-visit, newest first.
   const timeline = [
     ...r.visits.map((v) => ({ kind: 'visit' as const, date: v.visit_date, at: v.created_at, v })),
@@ -103,7 +102,7 @@ export function RestaurantDetail() {
         {r.status === 'visited' && (
           <div className="ratings-row">
             {people.map((p) => (
-              <button key={p.id} className={`rating-cell tappable ${ratingFor === p.id ? 'on' : ''}`} onClick={() => toggleRating(p.id)} aria-expanded={ratingFor === p.id} aria-label={`Change ${nameOf(p.id)}'s rating`}>
+              <button key={p.id} className="rating-cell tappable" onClick={() => editRating(p.id)} aria-label={`Edit ${nameOf(p.id)}'s rating`}>
                 <RatingBadge value={r.ratingByUser[p.id]} size="lg" label={`${nameOf(p.id)}'s rating`} />
                 <span className="cell-name">{nameOf(p.id)} <span className="edit-hint" aria-hidden>✎</span></span>
               </button>
@@ -111,7 +110,6 @@ export function RestaurantDetail() {
             <div className="rating-cell"><RatingBadge value={r.combinedRating} size="lg" label="Combined rating" /><span>Combined</span></div>
           </div>
         )}
-        {r.status === 'visited' && ratingFor && <QuickRating key={ratingFor} r={r} forUser={ratingFor} onClose={() => setRatingFor(null)} />}
         {r.ratings.length > 1 && (
           <p className="muted small center">
             All-time average {formatRating(r.averageRating)} from {r.ratings.length} ratings · {r.visits.length} visit{r.visits.length === 1 ? '' : 's'}
