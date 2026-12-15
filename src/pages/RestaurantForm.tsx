@@ -4,12 +4,11 @@ import { useMapsLibrary } from '@vis.gl/react-google-maps';
 import { Header } from '../components/Header';
 import { emptyVisit, VisitFields, type VisitState } from '../components/VisitFields';
 import { UnsavedChangesPrompt } from '../components/UnsavedChangesPrompt';
-import { RatingSlider } from '../components/Rating';
-import { defaultRating, NotesField } from '../components/RatingFields';
+import { NotesField, RatingsEditor } from '../components/RatingFields';
 import { useAppData, useRestaurant } from '../hooks/useAppData';
 import * as api from '../lib/api';
 import { CUISINES } from '../lib/config';
-import { formatDate, formatPriceHint, levelForPrice, PRICE_LABELS, priceLabel } from '../lib/format';
+import { formatPriceHint, levelForPrice, PRICE_LABELS, priceLabel } from '../lib/format';
 import { reverseGeocode } from '../lib/places';
 import type { PlaceDraft, RestaurantDraft, Status } from '../types';
 
@@ -20,7 +19,7 @@ export function RestaurantForm() {
   const isEdit = !!id;
   const navigate = useNavigate();
   const location = useLocation();
-  const { map, refresh, priceBreaks, userId, members, nameOf, restaurants } = useAppData();
+  const { map, refresh, priceBreaks, userId, members, restaurants } = useAppData();
   const geocoding = useMapsLibrary('geocoding');
   const state = (location.state ?? {}) as { draft?: PlaceDraft; reverse?: boolean };
 
@@ -39,7 +38,8 @@ export function RestaurantForm() {
   const [asVisit, setAsVisit] = useState(true);
   const [tagText, setTagText] = useState('');
   // Editing: everyone's current score (their latest rating), keyed by user id; null = not rated.
-  const [scores, setScores] = useState<Record<string, number | null>>({});
+  // Editing: everyone's latest rating (score, stars, notes), keyed by user id; null = not rated.
+  const [scores, setScores] = useState<api.RatingDrafts>({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(!isEdit);
@@ -65,7 +65,10 @@ export function RestaurantForm() {
       setDraft(rest);
       setStatus(editing.status);
       setTagText(editing.tags.join(', '));
-      setScores(Object.fromEntries(members.map((m) => [m.id, editing.latestByUser[m.id]?.overall_rating ?? null])));
+      setScores(Object.fromEntries(members.map((m) => {
+        const x = editing.latestByUser[m.id];
+        return [m.id, x ? { overall_rating: x.overall_rating, food_rating: x.food_rating, service_rating: x.service_rating, atmosphere_rating: x.atmosphere_rating, value_rating: x.value_rating, notes: x.notes ?? '' } : null];
+      })));
       setLoaded(true);
       setRebase(true);
     }
@@ -118,14 +121,18 @@ export function RestaurantForm() {
     try {
       if (isEdit && id) {
         await api.updateRestaurant(id, payload);
-        // Changed scores update that person's latest rating; new ones are saved without counting a visit.
+        // Changed ratings update that person's latest rating; new ones are saved without counting a visit;
+        // removed ones are deleted.
         if (editing) {
           const fresh: api.RatingDrafts = {};
-          for (const [uid, score] of Object.entries(scores)) {
+          for (const [uid, d] of Object.entries(scores)) {
             const current = editing.latestByUser[uid];
-            if (score == null) continue;
-            if (current && score !== current.overall_rating) await api.updateRating(current.id, { overall_rating: score });
-            if (!current) fresh[uid] = { ...defaultRating(), overall_rating: score, notes: null };
+            if (current && d == null) await api.deleteRating(current.id);
+            else if (current && d) {
+              const next = { ...d, notes: d.notes?.trim() ? d.notes.trim() : null };
+              const before = { overall_rating: current.overall_rating, food_rating: current.food_rating, service_rating: current.service_rating, atmosphere_rating: current.atmosphere_rating, value_rating: current.value_rating, notes: current.notes ?? null };
+              if (JSON.stringify(next) !== JSON.stringify(before)) await api.updateRating(current.id, next);
+            } else if (d) fresh[uid] = d;
           }
           await api.addRatings(id, fresh);
         }
@@ -235,24 +242,9 @@ export function RestaurantForm() {
         {isEdit && editing && status === 'visited' && (
           <>
             <h2 className="section-title">Ratings</h2>
-            {[...members].sort((a, b) => (a.id === userId ? -1 : b.id === userId ? 1 : 0)).map((m) => {
-              const score = scores[m.id] ?? null;
-              const current = editing.latestByUser[m.id];
-              const whose = m.id === userId ? 'Your' : `${nameOf(m.id)}'s`;
-              return score != null ? (
-                <div key={m.id} className="edit-score">
-                  <RatingSlider value={score} onChange={(v) => setScores({ ...scores, [m.id]: v })} label={`${whose} rating`} />
-                  <p className="muted small">
-                    {current
-                      ? current.visit_id ? `From the visit on ${formatDate(current.date)}.` : `Rated on ${formatDate(current.date)} (not a visit).`
-                      : 'New rating. Won\'t count as a visit.'}
-                  </p>
-                </div>
-              ) : (
-                <button key={m.id} type="button" className="add-rating" onClick={() => setScores({ ...scores, [m.id]: 7 })}>➕ Add {whose.toLowerCase() === 'your' ? 'your' : whose} rating</button>
-              );
-            })}
-            <p className="muted small">The combined score is worked out from these. To log a meal with dishes and photos, use “Add visit” on the restaurant page.</p>
+            <p className="muted small">Each person's latest rating. Tap a name to change their score, stars or notes.</p>
+            <RatingsEditor value={scores} onChange={setScores} keepWords={[draft.name ?? '']} />
+            <p className="muted small">The combined score is worked out from these. Removing a rating deletes it when you save. To add dishes and photos, edit the visit on the restaurant page.</p>
           </>
         )}
 
