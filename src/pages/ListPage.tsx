@@ -11,6 +11,7 @@ import { useSettings } from '../hooks/useSettings';
 import { applyFilters } from '../lib/filters';
 import { cuisineEmoji } from '../lib/cuisine';
 import { distanceKm, formatDate, formatDistance } from '../lib/format';
+import { placesToRate } from '../lib/toRate';
 import type { Restaurant } from '../types';
 
 type Sort = 'rating' | 'recent' | 'visits' | 'distance' | 'name';
@@ -18,12 +19,12 @@ type Scope = 'all' | 'city' | 'region' | 'country' | 'cuisine';
 type Who = 'combined' | 'me' | 'partner';
 
 export function ListPage() {
-  const { restaurants, userId, partner } = useAppData();
+  const { restaurants, userId, partner, members, nameOf } = useAppData();
   const { filters } = useFilters();
   const { position } = useGeolocation();
   const { units } = useSettings();
   const formatPrice = useFormatPrice();
-  const [mode, setMode] = useState<'rankings' | 'all'>('rankings');
+  const [mode, setMode] = useState<'rankings' | 'all' | 'torate'>(() => (location.hash.includes('torate') ? 'torate' : 'rankings'));
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('rating');
   const [scope, setScope] = useState<Scope>('all');
@@ -58,6 +59,9 @@ export function ListPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restaurants, filters, userId, query, mode, sort, scope, scopeValue, who, position, partner]);
 
+  const toRate = useMemo(() => placesToRate(restaurants, members, userId), [restaurants, members, userId]);
+  const raters = [...new Set(toRate.map((x) => nameOf(x.theirs.user_id)))].join(' & ');
+
   const title = mode === 'rankings'
     ? `${who === 'combined' ? 'Our' : who === 'me' ? 'My' : `${partner?.display_name ?? 'Partner'}'s`} top ${filters.cuisine || (scope === 'cuisine' && scopeValue) || 'spots'}${scope !== 'all' && scope !== 'cuisine' && scopeValue ? ` in ${scopeValue}` : ''}`
     : `${list.length} place${list.length === 1 ? '' : 's'}`;
@@ -67,9 +71,37 @@ export function ListPage() {
       <Header title="Rankings" back={false} />
       <div className="content">
         <div className="segmented">
-          <button className={mode === 'rankings' ? 'on' : ''} onClick={() => setMode('rankings')}>🏆 Top rankings</button>
+          <button className={mode === 'rankings' ? 'on' : ''} onClick={() => setMode('rankings')}>🏆 Top</button>
           <button className={mode === 'all' ? 'on' : ''} onClick={() => setMode('all')}>📋 All places</button>
+          <button className={mode === 'torate' ? 'on' : ''} onClick={() => setMode('torate')} aria-label={`To rate: ${toRate.length}`}>
+            📝 To rate{toRate.length > 0 && <span className="count-badge">{toRate.length}</span>}
+          </button>
         </div>
+        {mode === 'torate' && (
+          <>
+            <h2 className="section-title">Been there, not rated by you</h2>
+            <p className="muted small">Places {raters || 'your partner'} rated that you haven't yet. Your rating gets added to their visit.</p>
+            {toRate.length === 0 && <p className="muted">🎉 You're all caught up.</p>}
+            <ol className="list">
+              {toRate.map(({ r, theirs, to }) => (
+                <li key={r.id}>
+                  <div className="list-item to-rate-item">
+                    <Link to={`/restaurant/${r.id}`} className="to-rate-link">
+                      {r.photos[0] ? <PhotoImg photo={r.photos[0]} className="list-thumb" /> : <span className="list-thumb emoji" aria-hidden>{cuisineEmoji(r.cuisine)}</span>}
+                      <div className="list-main">
+                        <div className="list-title">{r.name}</div>
+                        <div className="muted small">{nameOf(theirs.user_id)} rated it <b>{theirs.overall_rating}</b> · {formatDate(theirs.date)}</div>
+                        {theirs.notes && <div className="muted small to-rate-note">“{theirs.notes}”</div>}
+                      </div>
+                    </Link>
+                    <Link to={to} className="btn small">Rate it</Link>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+        {mode !== 'torate' && (<>
         <div className="search-box inline">
           <span aria-hidden>🔍</span>
           <input type="search" placeholder="Search our places, notes, tags…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search saved places" />
@@ -134,6 +166,7 @@ export function ListPage() {
             </li>
           ))}
         </ol>
+        </>)}
       </div>
     </div>
   );
