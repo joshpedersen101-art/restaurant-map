@@ -43,7 +43,7 @@ export function VisitFields({ value, onChange, restaurantName = '', asVisit = tr
   savedPhotos?: Photo[];
 }) {
   const { dishes, files } = value;
-  const { refresh, nameOf } = useAppData();
+  const { refresh, nameOf, userId } = useAppData();
   const removeSaved = async (p: Photo) => {
     if (!confirm('Delete this photo?')) return;
     try {
@@ -134,11 +134,13 @@ export function VisitFields({ value, onChange, restaurantName = '', asVisit = tr
                 {savedPhotos.map((p) => (
                   <div key={p.id} className="thumb">
                     <PhotoImg photo={p} className="thumb-img" alt={`Photo from ${nameOf(p.uploaded_by)}`} />
-                    {!p.readOnly && <button type="button" className="thumb-remove" aria-label="Delete photo" onClick={() => removeSaved(p)}>×</button>}
+                    {/* Only the person who added a photo can delete it. */}
+                    {!p.readOnly && p.uploaded_by === userId && <button type="button" className="thumb-remove" aria-label="Delete photo" onClick={() => removeSaved(p)}>×</button>}
                   </div>
                 ))}
               </div>
             )}
+            {savedPhotos.some((p) => p.uploaded_by !== userId) && <span className="muted small">You can only delete photos you added.</span>}
             <PhotoPicker files={files} onChange={(f) => onChange({ ...value, files: f })} />
           </div>
         )}

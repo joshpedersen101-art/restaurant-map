@@ -293,9 +293,11 @@ export async function uploadPhotos(mapId: string, restaurantId: string, visitId:
   }
 }
 
+/** Delete a photo you added (the database refuses anyone else's). */
 export async function deletePhoto(p: Photo) {
+  const gone = check(await supabase.from('photos').delete().eq('id', p.id).select('id'));
+  if (!gone?.length) throw new Error('You can only delete photos you added.');
   await supabase.storage.from('photos').remove([p.storage_path]);
-  check(await supabase.from('photos').delete().eq('id', p.id));
 }
 
 /** Private photos need temporary signed links. Valid for 7 days. */
