@@ -6,6 +6,7 @@ import { directionsUrl, distanceKm, formatDate, formatDistance, isIOS } from '..
 import { cuisineEmoji } from '../lib/cuisine';
 import { PhotoImg } from './PhotoImg';
 import { RatingsRow } from './RatingsRow';
+import { DeletePlaceLink } from './DeletePlace';
 import type { Restaurant } from '../types';
 
 /** What you see after tapping a pin: laid out like the restaurant page (photos on top, then everyone's scores). */
@@ -49,6 +50,7 @@ export function RestaurantPreview({ r }: { r: Restaurant }) {
         )}
         <a className="btn secondary" href={directionsUrl(r, isIOS() ? 'apple' : 'google')} target="_blank" rel="noreferrer">Directions</a>
       </div>
+      <DeletePlaceLink r={r} />
     </div>
   );
 }

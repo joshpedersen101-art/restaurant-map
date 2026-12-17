@@ -188,8 +188,10 @@ export async function updateRestaurant(id: string, patch: RestaurantDraft) {
 }
 
 export async function deleteRestaurant(r: Restaurant) {
+  // Delete the place first (its visits, ratings and photo rows go with it), then tidy up the photo files.
+  const gone = check(await supabase.from('restaurants').delete().eq('id', r.id).select('id')) as { id: string }[];
+  if (!gone.length) throw new Error("Couldn't delete this place. Only the person who added it can delete it.");
   if (r.photos.length) await supabase.storage.from('photos').remove(r.photos.map((p) => p.storage_path));
-  check(await supabase.from('restaurants').delete().eq('id', r.id));
 }
 
 // ---------- visits, ratings & dishes ----------

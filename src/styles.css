@@ -531,3 +531,11 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .to-rate-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .segmented button { white-space: nowrap; padding: 0 8px; }
+
+/* ===== Deleting a place ===== */
+.delete-link { display: block; margin: 14px auto 0; background: none; border: none; color: var(--danger); font-size: 0.8rem; font-weight: 500; padding: 6px 10px; cursor: pointer; }
+.holdable { position: relative; overflow: hidden; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.holdable::after { content: ''; position: absolute; left: 0; bottom: 0; height: 3px; width: 0; background: var(--danger); }
+.holdable.holding::after { width: 100%; transition: width var(--hold-ms, 1500ms) linear; }
+.holdable.holding { border-color: var(--danger); }
+.hold-tip { text-align: center; margin-top: 12px; }

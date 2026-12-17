@@ -1,10 +1,10 @@
-import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AdvancedMarker, ColorScheme, Map } from '@vis.gl/react-google-maps';
 import { Header } from '../components/Header';
 import { PhotoImg } from '../components/PhotoImg';
 import { RatingBadge, SubRatingDisplay } from '../components/Rating';
 import { RatingsRow } from '../components/RatingsRow';
+import { DeletePlaceLink } from '../components/DeletePlace';
 import { useFormatPrice, useAppData, useRestaurant } from '../hooks/useAppData';
 import { useSettings } from '../hooks/useSettings';
 import * as api from '../lib/api';
@@ -20,7 +20,6 @@ export function RestaurantDetail() {
   const { isDark } = useSettings();
   const formatPrice = useFormatPrice();
   const navigate = useNavigate();
-  const [busy, setBusy] = useState(false);
 
   if (!r) {
     return (
@@ -42,18 +41,6 @@ export function RestaurantDetail() {
     refresh();
   };
 
-  const remove = async () => {
-    if (!confirm(`Delete ${r.name} and all its visits and photos? This can't be undone.`)) return;
-    setBusy(true);
-    try {
-      await api.deleteRestaurant(r);
-      await refresh();
-      navigate('/', { replace: true });
-    } catch (e) {
-      alert((e as Error).message);
-      setBusy(false);
-    }
-  };
 
   const share = async () => {
     const text = `${r.name}${r.combinedRating != null ? ` — we rate it ${formatRating(r.combinedRating)}/10` : ''}\n${directionsUrl(r, 'google')}`;
@@ -157,9 +144,9 @@ export function RestaurantDetail() {
         {!r.linkedFrom && (
           <div className="form-actions">
             <Link className="btn secondary block" to={`/restaurant/${r.id}/edit`}>Edit details</Link>
-            <button className="btn danger block" onClick={remove} disabled={busy}>{busy ? 'Deleting…' : 'Delete restaurant'}</button>
           </div>
         )}
+        <DeletePlaceLink r={r} onDeleted={() => navigate('/', { replace: true })} />
       </div>
     </div>
   );

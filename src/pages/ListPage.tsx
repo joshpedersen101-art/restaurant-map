@@ -4,6 +4,7 @@ import { Header } from '../components/Header';
 import { FilterBar } from '../components/FilterBar';
 import { PhotoImg } from '../components/PhotoImg';
 import { RatingBadge } from '../components/Rating';
+import { DeletePlaceSheet, HoldableLink, canDeletePlace } from '../components/DeletePlace';
 import { useFormatPrice, useAppData } from '../hooks/useAppData';
 import { useFilters } from '../hooks/useFilters';
 import { useGeolocation } from '../hooks/useGeolocation';
@@ -30,6 +31,7 @@ export function ListPage() {
   const [scope, setScope] = useState<Scope>('all');
   const [scopeValue, setScopeValue] = useState('');
   const [who, setWho] = useState<Who>('combined');
+  const [deleting, setDeleting] = useState<Restaurant | null>(null);
 
   const scoreOf = (r: Restaurant): number | null =>
     who === 'combined' ? r.combinedRating : who === 'me' ? (userId ? r.ratingByUser[userId] ?? null : null) : partner ? r.ratingByUser[partner.id] ?? null : null;
@@ -149,7 +151,7 @@ export function ListPage() {
         <ol className="list">
           {list.map((r, i) => (
             <li key={r.id}>
-              <Link to={`/restaurant/${r.id}`} className="list-item">
+              <HoldableLink to={`/restaurant/${r.id}`} className="list-item" onHold={canDeletePlace(r, userId) ? () => setDeleting(r) : undefined}>
                 {mode === 'rankings' && <span className={`rank rank-${i + 1}`}>#{i + 1}</span>}
                 {r.photos[0] ? <PhotoImg photo={r.photos[0]} className="list-thumb" /> : <span className="list-thumb emoji" aria-hidden>{cuisineEmoji(r.cuisine)}</span>}
                 <div className="list-main">
@@ -162,10 +164,12 @@ export function ListPage() {
                   </div>
                 </div>
                 {r.status === 'visited' && <RatingBadge value={mode === 'rankings' ? scoreOf(r) : r.combinedRating} />}
-              </Link>
+              </HoldableLink>
             </li>
           ))}
         </ol>
+        {list.some((r) => canDeletePlace(r, userId)) && <p className="muted small hold-tip">Added the wrong place? Hold it down to delete it.</p>}
+        <DeletePlaceSheet r={deleting} open={!!deleting} onClose={() => setDeleting(null)} />
         </>)}
       </div>
     </div>
