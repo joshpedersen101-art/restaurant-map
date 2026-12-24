@@ -14,6 +14,8 @@
   --low: #c93a3a;
   --mid: #a8620a;
   --high: #1f7f4b;
+  --mid-fill: #f3b63a; /* yellow behind dark numbers */
+  --top-fill: #0c4a2d;
   --fav: #e7a900;
   --heart: #d3344c;
   --gold: #8f6500;
@@ -41,6 +43,7 @@
   --low: #ff6b6b;
   --mid: #f0b44c;
   --high: #4cc28a;
+  --top-fill: #a4f2c6;
   --fav: #ffcc33;
   --heart: #ff6f83;
   --gold: #ffcc33;
@@ -194,19 +197,27 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 /* Map pins */
 .pin {
   --pin: #6f625a; --pin-edge: #fff;
-  position: relative; display: flex; align-items: center; gap: 4px; height: 34px; padding: 0 9px 0 7px; margin-bottom: 7px;
+  position: relative; display: flex; align-items: center; justify-content: center; height: 34px; min-width: 44px; padding: 0 8px; margin-bottom: 7px;
   border: 2px solid var(--pin-edge); border-radius: 17px; background: var(--pin); color: #fff;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); font-weight: 800; font-size: 14px; line-height: 1; transform-origin: 50% 100%; transition: transform 0.15s;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); font-weight: 800; font-size: 15px; line-height: 1; transform-origin: 50% 100%; transition: transform 0.15s;
 }
 /* The point at the bottom, sitting exactly on the place. */
 .pin::after { content: ''; position: absolute; left: 50%; bottom: -7px; width: 10px; height: 10px; margin-left: -5px; background: var(--pin); border: solid var(--pin-edge); border-width: 0 2px 2px 0; border-radius: 0 0 3px 0; transform: rotate(45deg); }
-.pin-emoji { font-size: 17px; }
 .pin-low { --pin: #c93a3a; }
-.pin-mid { --pin: #a8620a; }
+.pin-mid { --pin: #f3b63a; color: #2a211c; }
 .pin-high { --pin: #1f7f4b; }
+.pin-top { --pin: #0c4a2d; }
 .pin-want { --pin: #fff; --pin-edge: #4f7942; color: #3f6634; }
 .pin-heart { position: absolute; top: -8px; right: -6px; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: #fff; color: #d3344c; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); }
 .pin-heart svg { fill: currentColor; }
+/* The name hangs below the point, so it never moves the pin off its spot. The outline keeps it readable over roads. */
+.pin-wrap { position: relative; display: flex; justify-content: center; }
+.pin-name {
+  position: absolute; top: calc(100% + 1px); left: 50%; transform: translateX(-50%); max-width: 124px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  padding: 0 3px; font-weight: 700; font-size: 12.5px; line-height: 18px; color: #2a211c;
+  text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 3px #fff, 0 0 5px #fff; animation: fade 0.2s;
+}
+[data-theme='dark'] .pin-name { color: #fff; text-shadow: 0 0 2px #17202b, 0 0 2px #17202b, 0 0 3px #17202b, 0 0 3px #17202b, 0 0 5px #17202b; }
 .pin.selected { transform: scale(1.25); box-shadow: 0 0 0 3px rgba(42, 33, 28, 0.55), 0 4px 12px rgba(0, 0, 0, 0.4); }
 .cluster {
   border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink);
@@ -248,8 +259,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .rating-badge.size-sm { min-width: 32px; height: 28px; border-radius: 8px; font-size: 0.85rem; }
 .rating-badge.size-lg { min-width: 54px; height: 54px; font-size: 1.35rem; border-radius: 16px; }
 .tone-low { background: var(--low); }
-.tone-mid { background: var(--mid); }
+.rating-badge.tone-mid { background: var(--mid-fill); color: #2a211c; }
 .tone-high { background: var(--high); }
+.tone-top { background: var(--top-fill); }
 [data-theme='dark'] .rating-badge { color: #1b1715; }
 [data-theme='dark'] .rating-badge.tone-none { color: var(--text); background: var(--surface-2); }
 
@@ -468,10 +480,10 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .big-score-word { font-weight: 700; font-size: 0.95rem; }
 .word-low { color: #b83232; }
 .word-mid { color: #94570b; }
-.word-high { color: #1f7a49; }
+.word-high, .word-top { color: #1f7a49; }
 [data-theme='dark'] .word-low { color: #f07a7a; }
 [data-theme='dark'] .word-mid { color: #f0b55e; }
-[data-theme='dark'] .word-high { color: #6fd39b; }
+[data-theme='dark'] .word-high, [data-theme='dark'] .word-top { color: #6fd39b; }
 .score-slider { display: flex; align-items: center; gap: 10px; font-size: 0.75rem; color: var(--muted); }
 .score-slider input[type='range'] { flex: 1; padding: 0; border: none; min-height: 40px; accent-color: var(--accent); background: transparent; }
 

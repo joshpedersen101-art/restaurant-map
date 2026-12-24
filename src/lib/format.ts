@@ -6,12 +6,13 @@ export function formatRating(r: number | null | undefined): string {
   return String(Math.round(Number(r) * 100) / 100);
 }
 
-/** Color bucket for a 1–10 rating. */
-export function ratingTone(r: number | null | undefined): 'low' | 'mid' | 'high' | 'none' {
+/** Color for a 1–10 rating: under 5 red, 5–7.4 yellow, 7.5–8.9 green, 9 and up deep green. */
+export function ratingTone(r: number | null | undefined): 'low' | 'mid' | 'high' | 'top' | 'none' {
   if (r == null) return 'none';
   if (r < 5) return 'low';
   if (r < 7.5) return 'mid';
-  return 'high';
+  if (r < 9) return 'high';
+  return 'top';
 }
 
 export const PRICE_LABELS = ['Free', '$', '$$', '$$$', '$$$$'];
