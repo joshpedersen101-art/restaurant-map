@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { CalendarDays, Link2, UsersRound } from 'lucide-react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Header } from '../components/Header';
-import { defaultRating } from '../components/RatingFields';
+import { PlaceMissing } from '../components/LoadState';
+import { defaultRating, readyRatings } from '../components/RatingFields';
 import { emptyVisit, VisitFields, visitSnapshot, type VisitState } from '../components/VisitFields';
 import { useAppData, useRestaurant } from '../hooks/useAppData';
 import * as api from '../lib/api';
@@ -59,12 +61,12 @@ export function VisitForm() {
     }
   }, [existing, loaded, joining, userId, who]);
 
-  if (!r || !map) return <div className="page"><Header title="Visit" /><div className="content muted">Loading…</div></div>;
+  if (!r || !map) return <PlaceMissing title="Visit" />;
   if (existing?.readOnly) {
     return (
       <div className="page">
         <Header title="Visit" />
-        <div className="content"><p>🔗 This visit is on <b>{r.linkedFrom?.name ?? 'a partner map'}</b>, so it can only be changed there. You can add your own visit or rating on this map instead.</p></div>
+        <div className="content"><p><Link2 size={16} className="inline-icon" aria-hidden /> This visit is on <b>{r.linkedFrom?.name ?? 'a partner map'}</b>, so it can only be changed there. You can add your own visit or rating on this map instead.</p></div>
       </div>
     );
   }
@@ -80,10 +82,15 @@ export function VisitForm() {
   const sameDay = !visitId ? ownVisits.find((v) => v.visit_date === state.visit_date) ?? null : null;
   // A recent visit you haven't rated yet (someone else logged it) → offer its date in one tap.
   const unrated = !visitId && userId ? ownVisits.find((v) => !v.ratings.some((x) => x.user_id === userId)) ?? null : null;
-  const alreadyRatedSameDay = !!(sameDay && userId && sameDay.ratings.some((x) => x.user_id === userId) && state.ratings[userId]);
+  const alreadyRatedSameDay = !!(sameDay && userId && sameDay.ratings.some((x) => x.user_id === userId) && state.ratings[userId]?.overall_rating != null);
+
+  const ready = readyRatings(state.ratings, nameOf);
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (ready.problem) return setError(ready.problem);
+    if (joining && userId && !ready.ratings[userId]) return setError('Pick your score first.');
+    const { ratings } = ready;
     setSaving(true);
     setError(null);
     try {
@@ -91,13 +98,13 @@ export function VisitForm() {
       // This map's own row for the place (made now if the place comes from a partner map shown here).
       const rid = existing?.restaurant_id ?? sameDay?.restaurant_id ?? (await api.ensureOwnRow(map.id, r));
       if (sameDay) {
-        await api.joinVisit(rid, sameDay.id, sameDay.visit_date, state.ratings, state.dishes);
+        await api.joinVisit(rid, sameDay.id, sameDay.visit_date, ratings, state.dishes);
         vid = sameDay.id;
       } else if (visitId && original.current) {
-        await api.updateVisitChanges(rid, visitId, original.current, state);
+        await api.updateVisitChanges(rid, visitId, original.current, { ...state, ratings });
         vid = visitId;
       } else {
-        vid = await api.saveVisit(rid, state.visit_date, state.ratings, state.dishes, visitId);
+        vid = await api.saveVisit(rid, state.visit_date, ratings, state.dishes, visitId);
       }
       if (state.files.length) await api.uploadPhotos(map.id, rid, vid, state.files);
       if (r.status === 'want_to_try' && !r.linkedFrom) await api.updateRestaurant(rid, { status: 'visited' });
@@ -127,19 +134,19 @@ export function VisitForm() {
       <form className="content form" onSubmit={save}>
         {joining && existing && (
           <div className="join-banner">
-            👋 Adding your rating to {whoWasThere(existing)}’s visit on <b>{formatDate(existing.visit_date)}</b>.
+            <div>Adding your rating to {whoWasThere(existing)}’s visit on <b>{formatDate(existing.visit_date)}</b>.</div>
           </div>
         )}
         {unrated && !sameDay && (
           <div className="join-banner">
-            <div>📅 Were you at {whoWasThere(unrated)}’s visit on <b>{formatDate(unrated.visit_date)}</b>?</div>
+            <div><CalendarDays size={16} className="inline-icon" aria-hidden /> Were you at {whoWasThere(unrated)}’s visit on <b>{formatDate(unrated.visit_date)}</b>?</div>
             <button type="button" className="btn small" onClick={() => setState({ ...state, visit_date: unrated.visit_date })}>Use that date</button>
           </div>
         )}
         {sameDay && (
           <div className="join-banner same">
-            🤝 {sameDay.ratings.length || sameDay.user_id !== userId ? `${whoWasThere(sameDay)} already logged this visit.` : 'There’s already a visit on this date.'}{' '}
-            {alreadyRatedSameDay ? 'Saving will replace your rating on it.' : 'Your rating will be added to it, not saved as a second visit.'}
+            <div><UsersRound size={16} className="inline-icon" aria-hidden /> {sameDay.ratings.length || sameDay.user_id !== userId ? `${whoWasThere(sameDay)} already logged this visit.` : 'There’s already a visit on this date.'}{' '}
+            {alreadyRatedSameDay ? 'Saving will replace your rating on it.' : 'Your rating will be added to it, not saved as a second visit.'}</div>
           </div>
         )}
         {loaded && (
@@ -152,13 +159,11 @@ export function VisitForm() {
             alreadyRated={sameDay ? Object.fromEntries(sameDay.ratings.map((x) => [x.user_id, x.overall_rating])) : undefined}
           />
         )}
-        {error && <p className="error">{error}</p>}
-        <div className="form-actions">
-          <div className="sticky-save">
-            <button className="btn block" disabled={saving}>{saving ? 'Saving…' : sameDay ? 'Add to that visit' : 'Save visit'}</button>
-          </div>
-          {visitId && !joining && <button type="button" className="btn danger block" onClick={remove}>Delete visit</button>}
+        <div className="sticky-save">
+          {error && <p className="error" role="alert">{error}</p>}
+          <button className="btn block" disabled={saving}>{saving ? 'Saving…' : sameDay ? 'Add to that visit' : visitId || ready.any || ready.problem ? 'Save visit' : 'Save without a rating'}</button>
         </div>
+        {visitId && !joining && <button type="button" className="btn danger block" onClick={remove}>Delete visit</button>}
       </form>
     </div>
   );

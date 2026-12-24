@@ -1,4 +1,5 @@
 import { useEffect, type RefObject } from 'react';
+import { PencilLine } from 'lucide-react';
 import { useBlocker } from 'react-router-dom';
 import { BottomSheet } from './BottomSheet';
 
@@ -29,7 +30,7 @@ export function UnsavedChangesPrompt({ when, what = 'changes', leaving }: { when
   return (
     <BottomSheet open={open} onClose={() => blocker.reset?.()} label="Discard changes?" ownsBack>
       <div className="install-ask">
-        <div className="logo small-logo" aria-hidden>📝</div>
+        <span className="icon-circle" aria-hidden><PencilLine size={28} /></span>
         <h2>Discard changes?</h2>
         <p className="muted">You haven't saved your {what}. If you leave now, {what === 'changes' ? 'they' : 'it'}'ll be lost.</p>
         <button className="btn danger-solid block" onClick={() => blocker.proceed?.()}>Yes, discard</button>

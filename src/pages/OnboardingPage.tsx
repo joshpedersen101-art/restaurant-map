@@ -1,11 +1,12 @@
 import { useState } from 'react';
+import { Plus } from 'lucide-react';
 import { useAppData } from '../hooks/useAppData';
 import * as api from '../lib/api';
 import { supabase } from '../lib/supabase';
 
 /** First time: start a new shared map, or join your partner's with their code. */
 export function OnboardingPage({ initialCode }: { initialCode?: string }) {
-  const { switchMap, session, error: loadError } = useAppData();
+  const { switchMap, session } = useAppData();
   const [code, setCode] = useState(initialCode ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,9 +26,9 @@ export function OnboardingPage({ initialCode }: { initialCode?: string }) {
   };
 
   return (
-    <div className="center-screen">
+    <main className="center-screen">
       <div className="login">
-        <div className="logo" aria-hidden>🗺️</div>
+        <img src="icons/icon-192.png" alt="" className="app-logo" />
         <h1>Welcome!</h1>
         <p className="muted">Signed in as {session?.user.email}</p>
 
@@ -43,11 +44,11 @@ export function OnboardingPage({ initialCode }: { initialCode?: string }) {
         <div className="or">or</div>
 
         <button className="btn block" disabled={busy} onClick={() => run(() => api.createMap('Our Food Map'))}>
-          {busy ? 'Creating…' : '✨ Start a new map'}
+          {busy ? 'Creating…' : <><Plus size={18} /> Start a new map</>}
         </button>
-        {(error || loadError) && <p className="error">{error || `Couldn't load your map: ${loadError}`}</p>}
+        {error && <p className="error">{error}</p>}
         <button className="link-btn" onClick={() => supabase.auth.signOut()}>Log out</button>
       </div>
-    </div>
+    </main>
   );
 }

@@ -1,3 +1,4 @@
+import { Pencil } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAppData } from '../hooks/useAppData';
 import { ratingEditorPath } from '../lib/routes';
@@ -14,7 +15,7 @@ export function RatingsRow({ r }: { r: Restaurant }) {
       {people.map((p) => (
         <button key={p.id} className="rating-cell tappable" onClick={() => navigate(ratingEditorPath(r, p.id))} aria-label={`Edit ${nameOf(p.id)}'s rating`}>
           <RatingBadge value={r.ratingByUser[p.id]} size="lg" label={`${nameOf(p.id)}'s rating`} />
-          <span className="cell-name">{nameOf(p.id)} <span className="edit-hint" aria-hidden>✎</span></span>
+          <span className="cell-name">{nameOf(p.id)} <Pencil size={12} className="edit-hint" aria-hidden /></span>
         </button>
       ))}
       <div className="rating-cell"><RatingBadge value={r.combinedRating} size="lg" label="Combined rating" /><span>Combined</span></div>

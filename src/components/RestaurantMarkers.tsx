@@ -1,7 +1,8 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import { AdvancedMarker, useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
 import { MarkerClusterer, type Renderer } from '@googlemaps/markerclusterer';
-import { ratingTone } from '../lib/format';
+import { Bookmark, Heart } from 'lucide-react';
+import { formatRating, ratingTone } from '../lib/format';
 import { cuisineEmoji } from '../lib/cuisine';
 import type { Restaurant } from '../types';
 
@@ -56,12 +57,24 @@ export function RestaurantMarkers({ restaurants, selectedId, onSelect }: { resta
 
 const Pin = memo(function Pin({ r, selected, setMarkerRef, onSelect }: { r: Restaurant; selected: boolean; setMarkerRef: (m: MarkerEl | null, id: string) => void; onSelect: (r: Restaurant) => void }) {
   const ref = useCallback((m: MarkerEl | null) => setMarkerRef(m, r.id), [setMarkerRef, r.id]);
-  const tone = r.status === 'want_to_try' ? 'want' : r.is_favorite ? 'fav' : ratingTone(r.combinedRating);
+  const want = r.status === 'want_to_try';
+  const score = !want && r.combinedRating != null ? formatRating(r.combinedRating) : null;
+  const title = `${r.name}${want ? ', want to try' : score ? `, rated ${score}` : ''}${r.is_favorite ? ', favorite' : ''}`;
   return (
-    <AdvancedMarker ref={ref} position={{ lat: r.lat, lng: r.lng }} onClick={() => onSelect(r)} title={r.name} zIndex={selected ? 999 : undefined}>
-      <div className={`pin pin-${tone} ${selected ? 'selected' : ''}`}>
-        <span className="pin-emoji">{cuisineEmoji(r.cuisine)}</span>
-      </div>
+    <AdvancedMarker ref={ref} position={{ lat: r.lat, lng: r.lng }} onClick={() => onSelect(r)} title={title} zIndex={selected ? 999 : undefined}>
+      <PinShape emoji={cuisineEmoji(r.cuisine)} tone={want ? 'want' : ratingTone(r.combinedRating)} score={score} favorite={r.is_favorite} selected={selected} />
     </AdvancedMarker>
   );
 });
+
+/** What a pin looks like: the kind of food plus its score, colored by the score. Favorites get a heart on the corner. */
+export function PinShape({ emoji, tone, score, favorite, selected }: { emoji: string; tone: string; score: string | null; favorite: boolean; selected: boolean }) {
+  return (
+    <div className={`pin pin-${tone} ${selected ? 'selected' : ''}`}>
+      <span className="pin-emoji">{emoji}</span>
+      {score && <span className="pin-score">{score}</span>}
+      {tone === 'want' && <Bookmark size={14} strokeWidth={2.5} />}
+      {favorite && <span className="pin-heart"><Heart size={11} /></span>}
+    </div>
+  );
+}

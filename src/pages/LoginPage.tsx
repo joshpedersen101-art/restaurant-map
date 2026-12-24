@@ -1,8 +1,13 @@
 import { useState } from 'react';
+import { KeyRound } from 'lucide-react';
+import { friendlyMessage } from '../lib/errors';
 import { supabase } from '../lib/supabase';
 import { ThemeToggle } from '../components/ThemeToggle';
 
 type Mode = 'signin' | 'signup' | 'forgot';
+
+/** Supabase's sign-in messages are already readable; only connection problems need rewording. */
+const readable = (e: Error) => (!navigator.onLine || /fetch|load failed|network/i.test(e.message) ? friendlyMessage(e) : e.message);
 
 const appUrl = () => location.origin + location.pathname;
 
@@ -51,17 +56,17 @@ export function LoginPage() {
         setInfo('Check your email for a link to choose a new password.');
       }
     } catch (err) {
-      setError((err as Error).message);
+      setError(readable(err as Error));
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <div className="center-screen">
+    <main className="center-screen">
       <ThemeToggle className="corner" />
       <div className="login">
-        <div className="logo" aria-hidden>🍽️</div>
+        <img src="icons/icon-192.png" alt="" className="app-logo" />
         <h1>Our Food Map</h1>
         <p className="muted">Every restaurant we've eaten at, on one shared map.</p>
 
@@ -100,7 +105,7 @@ export function LoginPage() {
         {info && <p className="toast">{info}</p>}
         {error && <p className="error">{error}</p>}
       </div>
-    </div>
+    </main>
   );
 }
 
@@ -116,15 +121,15 @@ export function NewPasswordPage({ onDone }: { onDone: () => void }) {
     setBusy(true);
     const { error } = await supabase.auth.updateUser({ password });
     setBusy(false);
-    if (error) setError(error.message);
+    if (error) setError(readable(error));
     else setDone(true);
   };
 
   return (
-    <div className="center-screen">
+    <main className="center-screen">
       <ThemeToggle className="corner" />
       <div className="login">
-        <div className="logo" aria-hidden>🔑</div>
+        <span className="icon-circle" aria-hidden><KeyRound size={30} /></span>
         <h1>Choose a new password</h1>
         {done ? (
           <>
@@ -142,6 +147,6 @@ export function NewPasswordPage({ onDone }: { onDone: () => void }) {
           </form>
         )}
       </div>
-    </div>
+    </main>
   );
 }

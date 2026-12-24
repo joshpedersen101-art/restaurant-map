@@ -1,12 +1,14 @@
 import { useEffect, useId, useState } from 'react';
+import { Check, Lightbulb, Plus, Sparkles } from 'lucide-react';
 import { useAppData } from '../hooks/useAppData';
 import { fixGrammar, type GrammarChange } from '../lib/grammar';
 import { formatRating, ratingTone } from '../lib/format';
 import type { RatingDrafts, RatingInput } from '../lib/api';
 import { HalfStarPicker, RatingBadge } from './Rating';
 
+/** A rating that's been started. The score stays blank until someone picks one. */
 export const defaultRating = (): RatingInput => ({
-  overall_rating: 7,
+  overall_rating: null,
   food_rating: null,
   service_rating: null,
   atmosphere_rating: null,
@@ -36,7 +38,7 @@ export function NotesField({ value, onChange, keepWords = [], label = 'Notes', p
     setSuggestion(null);
     try {
       const result = await fixGrammar(value, keepWords);
-      if (result.changes.length === 0) setMsg('✅ Looks good, nothing to fix.');
+      if (result.changes.length === 0) setMsg('Looks good, nothing to fix.');
       else setSuggestion(result);
     } catch (e) {
       setMsg((e as Error).message);
@@ -58,7 +60,7 @@ export function NotesField({ value, onChange, keepWords = [], label = 'Notes', p
             <label htmlFor={inputId}>{label}</label>
             {canCheck && (
               <button type="button" className="fix-btn" onClick={check} disabled={checking}>
-                {checking ? 'Checking…' : '✨ Fix grammar'}
+                {checking ? 'Checking…' : <><Sparkles size={14} /> Fix grammar</>}
               </button>
             )}
           </div>
@@ -74,14 +76,14 @@ export function NotesField({ value, onChange, keepWords = [], label = 'Notes', p
       {!compact && canCheck && (
         <div className="grammar-row">
           <button type="button" className="btn secondary small" onClick={check} disabled={checking}>
-            {checking ? 'Checking…' : '✨ Fix grammar & spelling'}
+            {checking ? 'Checking…' : <><Sparkles size={16} /> Fix grammar & spelling</>}
           </button>
           {msg && <span className="muted small">{msg}</span>}
         </div>
       )}
       {suggestion && (
         <div className="card grammar-card">
-          <b>✨ Suggested fix ({suggestion.changes.length} change{suggestion.changes.length === 1 ? '' : 's'})</b>
+          <b className="with-icon"><Sparkles size={16} aria-hidden /> Suggested fix ({suggestion.changes.length} change{suggestion.changes.length === 1 ? '' : 's'})</b>
           <ul className="grammar-changes">
             {suggestion.changes.map((c, i) => (
               <li key={i} title={c.why}><s>{c.from || '·'}</s> → <ins>{c.to || '(remove)'}</ins></li>
@@ -89,7 +91,7 @@ export function NotesField({ value, onChange, keepWords = [], label = 'Notes', p
           </ul>
           <p className="grammar-preview">{suggestion.fixed}</p>
           <div className="row gap">
-            <button type="button" className="btn small" onClick={() => { onChange(suggestion.fixed); setSuggestion(null); setMsg('✅ Fixed!'); }}>Use fixed text</button>
+            <button type="button" className="btn small" onClick={() => { onChange(suggestion.fixed); setSuggestion(null); setMsg('Fixed!'); }}>Use fixed text</button>
             <button type="button" className="btn secondary small" onClick={() => setSuggestion(null)}>Keep mine</button>
           </div>
         </div>
@@ -137,6 +139,25 @@ export function suggestedOverall(r: RatingInput): number | null {
   return Math.min(10, Math.max(1, Math.round((total / weight) * 4) / 4));
 }
 
+/**
+ * Get ratings ready to save: ones nobody filled in are dropped, and a rating with stars or notes
+ * but no overall score gives a `problem` to show instead of saving a made-up score.
+ */
+export function readyRatings(ratings: RatingDrafts, who: (uid: string) => string): { ratings: RatingDrafts; problem: string | null; any: boolean } {
+  const out: RatingDrafts = {};
+  let problem: string | null = null;
+  for (const [uid, d] of Object.entries(ratings)) {
+    out[uid] = d;
+    if (!d || d.overall_rating != null) continue;
+    out[uid] = null;
+    const suggestion = suggestedOverall(d);
+    if (suggestion == null && !d.notes?.trim()) continue;
+    const name = who(uid);
+    problem ??= `${name === 'You' ? 'Your rating' : `${name}'s rating`} needs an overall score.${suggestion != null ? ` The stars suggest ${formatRating(suggestion)}.` : ' Slide to pick one.'}`;
+  }
+  return { ratings: out, problem, any: Object.values(out).some(Boolean) };
+}
+
 /** The selected person's rating: big score, slider, food/service/vibe/value chips, notes. */
 export function RatingPanel({ value, onChange, name, isMe, onRemove, keepWords, removeLabel }: {
   value: RatingInput;
@@ -151,17 +172,30 @@ export function RatingPanel({ value, onChange, name, isMe, onRemove, keepWords, 
   const [openSub, setOpenSub] = useState<SubKey | null>(null);
   const open = SUBS.find((x) => x.key === openSub);
   const suggestion = suggestedOverall(value);
-  const tone = ratingTone(value.overall_rating);
+  const score = value.overall_rating;
+  const tone = ratingTone(score);
 
   return (
     <div className={`rating-panel ${isMe ? 'mine' : ''}`}>
       <div className="big-score">
-        <span className="big-score-num">{formatRating(value.overall_rating)}</span>
-        <span className={`big-score-word word-${tone}`}>{ratingWord(value.overall_rating)}</span>
+        <span className={`big-score-num ${score == null ? 'blank' : ''}`}>{formatRating(score)}</span>
+        <span className={`big-score-word word-${tone}`}>{score == null ? 'Slide to pick a score' : ratingWord(score)}</span>
       </div>
       <div className="score-slider">
         <span aria-hidden>1</span>
-        <input type="range" min={1} max={10} step={0.25} value={value.overall_rating} onChange={(e) => set({ overall_rating: Number(e.target.value) })} aria-label={isMe ? 'Your score' : `${name}'s score`} />
+        <input
+          type="range"
+          min={1}
+          max={10}
+          step={0.25}
+          value={score ?? 5.5}
+          className={score == null ? 'blank' : ''}
+          onChange={(e) => set({ overall_rating: Number(e.target.value) })}
+          // Tapping right where the blank slider already sits doesn't count as a change, so pick that score here.
+          onPointerUp={(e) => { if (score == null) set({ overall_rating: Number(e.currentTarget.value) }); }}
+          aria-label={isMe ? 'Your score' : `${name}'s score`}
+          aria-valuetext={score == null ? 'No score yet' : `${formatRating(score)} out of 10`}
+        />
         <span aria-hidden>10</span>
       </div>
 
@@ -195,12 +229,12 @@ export function RatingPanel({ value, onChange, name, isMe, onRemove, keepWords, 
       )}
 
       {suggestion != null && (
-        <div className={`suggest-row ${suggestion === value.overall_rating ? 'match' : ''}`}>
+        <div className={`suggest-row ${suggestion === score ? 'match' : ''}`}>
           <div className="suggest-text">
-            <span>{suggestion === value.overall_rating ? '✓ Your score matches your stars' : <>💡 Your stars suggest <b>{formatRating(suggestion)}</b></>}</span>
+            <span className="with-icon">{suggestion === score ? <><Check size={16} aria-hidden /> Your score matches your stars</> : <><Lightbulb size={16} aria-hidden /> <span>Your stars suggest <b>{formatRating(suggestion)}</b></span></>}</span>
             <span className="muted small">Food &amp; value count most</span>
           </div>
-          {suggestion !== value.overall_rating && (
+          {suggestion !== score && (
             <button type="button" className="btn small" onClick={() => set({ overall_rating: suggestion })}>Use {formatRating(suggestion)}</button>
           )}
         </div>
@@ -214,9 +248,11 @@ export function RatingPanel({ value, onChange, name, isMe, onRemove, keepWords, 
         label={isMe ? 'Your notes' : `${name}'s notes`}
         placeholder={isMe ? 'What you ordered, what to get next time…' : 'What they thought…'}
       />
-      <button type="button" className="link-btn small remove-rating" onClick={onRemove}>
-        {removeLabel ?? `Remove ${isMe ? 'your' : `${name}'s`} rating`}
-      </button>
+      {(removeLabel || value.overall_rating != null || suggestedOverall(value) != null || value.notes?.trim()) && (
+        <button type="button" className="link-btn small remove-rating" onClick={onRemove}>
+          {removeLabel ?? `Remove ${isMe ? 'your' : `${name}'s`} rating`}
+        </button>
+      )}
     </div>
   );
 }
@@ -258,7 +294,7 @@ export function RatingsEditor({ value, onChange, keepWords = [], alreadyRated = 
           const d = value[p.id];
           const prior = !d && p.id in alreadyRated ? alreadyRated[p.id] : null;
           if (d || prior != null) {
-            const score = d ? d.overall_rating : prior!;
+            const score = d ? d.overall_rating : prior;
             return (
               <button
                 key={p.id}
@@ -268,14 +304,14 @@ export function RatingsEditor({ value, onChange, keepWords = [], alreadyRated = 
                 className={`person-tab ${selectedId === p.id ? 'on' : ''} ${prior != null ? 'done' : ''}`}
                 onClick={() => setSelected(p.id)}
               >
-                <span className="person-tab-name">{prior != null && '✓ '}{label(p.id)}</span>
+                <span className="person-tab-name">{prior != null && <Check size={15} aria-label="Already rated" />}{label(p.id)}</span>
                 <RatingBadge value={score} size="sm" />
               </button>
             );
           }
           return (
             <button key={p.id} type="button" className="person-tab add" onClick={() => { set(p.id, defaultRating()); setSelected(p.id); }} aria-label={`Add ${p.id === userId ? 'your' : `${nameOf(p.id)}'s`} rating`}>
-              <span className="person-tab-name">+ {label(p.id)}</span>
+              <span className="person-tab-name"><Plus size={16} aria-hidden />{label(p.id)}</span>
             </button>
           );
         })}
@@ -292,7 +328,7 @@ export function RatingsEditor({ value, onChange, keepWords = [], alreadyRated = 
           keepWords={keepWords}
         />
       ) : selectedId && selectedId in alreadyRated ? (
-        <div className="already-rated">✓ {selectedId === userId ? 'You' : nameOf(selectedId)} already rated this visit {formatRating(alreadyRated[selectedId])}.</div>
+        <div className="already-rated with-icon"><Check size={16} aria-hidden /> {selectedId === userId ? 'You' : nameOf(selectedId)} already rated this visit {formatRating(alreadyRated[selectedId])}.</div>
       ) : (
         <div className="rating-empty muted">Tap a name above to add a rating.</div>
       )}

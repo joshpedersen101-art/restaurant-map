@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { X } from 'lucide-react';
 import { useBackCloses } from '../hooks/useBackCloses';
 
 /**
@@ -18,6 +19,35 @@ export function BottomSheet({ open, onClose, children, label, ownsBack = false }
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
+  // Move the keyboard / screen reader into the sheet, and back to where it was when it closes.
+  useEffect(() => {
+    if (!open) return;
+    const before = document.activeElement as HTMLElement | null;
+    const el = sheet.current;
+    if (el && !el.contains(before)) el.focus({ preventScroll: true });
+    return () => {
+      const now = document.activeElement;
+      if (!now || now === document.body || el?.contains(now)) before?.focus?.({ preventScroll: true });
+    };
+  }, [open]);
+
+  // Tab goes around inside the sheet instead of reaching the screen behind it.
+  const keepTabInside = (e: React.KeyboardEvent) => {
+    const el = sheet.current;
+    if (e.key !== 'Tab' || !el || !el.contains(e.target as Node)) return;
+    const stops = [...el.querySelectorAll<HTMLElement>('a[href], button:not(:disabled), input:not([hidden]):not(:disabled), select, textarea, [tabindex="0"]')];
+    if (!stops.length) return;
+    const first = stops[0], last = stops[stops.length - 1];
+    const at = document.activeElement;
+    if (e.shiftKey && (at === first || at === el)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && at === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+
   if (!open) return null;
   // Rendered at the top of the page so it sits above the tab bar.
   return createPortal(
@@ -28,6 +58,8 @@ export function BottomSheet({ open, onClose, children, label, ownsBack = false }
         role="dialog"
         aria-modal="true"
         aria-label={label}
+        tabIndex={-1}
+        onKeyDown={keepTabInside}
         onClick={(e) => e.stopPropagation()}
         onTouchStart={(e) => {
           // Don't drag the sheet when you're sliding a rating.
@@ -49,7 +81,7 @@ export function BottomSheet({ open, onClose, children, label, ownsBack = false }
       >
         <div className="sheet-top">
           <div className="sheet-handle" aria-hidden />
-          <button type="button" className="sheet-close" aria-label="Close" onClick={onClose}>✕</button>
+          <button type="button" className="sheet-close" aria-label="Close" onClick={onClose}><X size={20} /></button>
         </div>
         {children}
       </div>

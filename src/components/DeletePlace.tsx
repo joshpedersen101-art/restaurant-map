@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
+import { Trash2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { BottomSheet } from './BottomSheet';
 import { useAppData } from '../hooks/useAppData';
@@ -49,7 +50,7 @@ export function DeletePlaceSheet({ r, open, onClose, onDeleted }: { r: Restauran
   return (
     <BottomSheet open={open} onClose={() => !busy && onClose()} label={`Delete ${r.name}?`}>
       <div className="install-ask">
-        <div className="logo small-logo" aria-hidden>🗑️</div>
+        <span className="icon-circle danger" aria-hidden><Trash2 size={28} /></span>
         <h2>Delete {r.name}?</h2>
         <p className="muted">
           It'll be removed from the map{what.length ? <> along with its {joinAnd(what)}</> : null}

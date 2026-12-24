@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CalendarDays, Camera, Repeat, Utensils, X } from 'lucide-react';
 import { PhotoPicker } from './PhotoPicker';
 import { PhotoImg } from './PhotoImg';
 import { useAppData } from '../hooks/useAppData';
@@ -61,7 +62,7 @@ export function VisitFields({ value, onChange, restaurantName = '', asVisit = tr
         <div className="date-row">
           <span>When</span>
           <label className="date-pill">
-            <span aria-hidden>📅 {isToday ? 'Today · ' : ''}{value.visit_date ? formatDate(value.visit_date) : 'Pick a date'}</span>
+            <span className="with-icon" aria-hidden><CalendarDays size={17} /> {isToday ? 'Today · ' : ''}{value.visit_date ? formatDate(value.visit_date) : 'Pick a date'}</span>
             <input type="date" aria-label="Date of visit" value={value.visit_date} onChange={(e) => onChange({ ...value, visit_date: e.target.value })} required />
           </label>
         </div>
@@ -73,7 +74,7 @@ export function VisitFields({ value, onChange, restaurantName = '', asVisit = tr
         {asVisit && (
           <>
             <div className="extras-row">
-              <span className="extras-icon" aria-hidden>🍽️</span>
+              <Utensils size={20} className="extras-icon" aria-hidden />
               <div className="extras-text">
                 <b>Dishes</b>
                 <span className="muted small">{dishNames.length ? dishNames.join(', ') : 'None yet'}</span>
@@ -91,14 +92,14 @@ export function VisitFields({ value, onChange, restaurantName = '', asVisit = tr
                       <option value="">–/10</option>
                       {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => <option key={n} value={n}>{n}/10</option>)}
                     </select>
-                    <button type="button" className={`chip ${d.would_order_again ? 'on' : ''}`} aria-pressed={!!d.would_order_again} onClick={() => setDish(i, { would_order_again: !d.would_order_again })} title="Would order again">
-                      🔁
+                    <button type="button" className={`chip ${d.would_order_again ? 'on' : ''}`} aria-pressed={!!d.would_order_again} onClick={() => setDish(i, { would_order_again: !d.would_order_again })} aria-label="Would order again" title="Would order again">
+                      <Repeat size={16} />
                     </button>
-                    <button type="button" className="icon-btn small" aria-label="Remove dish" onClick={() => onChange({ ...value, dishes: dishes.filter((_, j) => j !== i) })}>×</button>
+                    <button type="button" className="icon-btn small" aria-label="Remove dish" onClick={() => onChange({ ...value, dishes: dishes.filter((_, j) => j !== i) })}><X size={18} /></button>
                   </div>
                 ))}
                 <button type="button" className="link-btn" onClick={addDish}>+ Add a dish</button>
-                {dishes.length > 0 && <span className="muted small">🔁 = would order again</span>}
+                {dishes.length > 0 && <span className="muted small with-icon"><Repeat size={14} aria-hidden /> = would order again</span>}
               </div>
             )}
           </>
@@ -130,7 +131,7 @@ export function PhotosRow({ files, onChange, savedPhotos = [] }: { files: File[]
   return (
     <>
       <div className="extras-row">
-        <span className="extras-icon" aria-hidden>📷</span>
+        <Camera size={20} className="extras-icon" aria-hidden />
         <div className="extras-text">
           <b>Photos</b>
           <span className="muted small">{summary}</span>
@@ -145,9 +146,9 @@ export function PhotosRow({ files, onChange, savedPhotos = [] }: { files: File[]
             <div className="thumbs saved-thumbs">
               {savedPhotos.map((p) => (
                 <div key={p.id} className="thumb">
-                  <PhotoImg photo={p} className="thumb-img" alt={`Photo from ${nameOf(p.uploaded_by)}`} />
+                  <PhotoImg photo={p} className="thumb-img" small alt={`Photo from ${nameOf(p.uploaded_by)}`} />
                   {/* Only the person who added a photo can delete it. */}
-                  {!p.readOnly && p.uploaded_by === userId && <button type="button" className="thumb-remove" aria-label="Delete photo" onClick={() => removeSaved(p)}>×</button>}
+                  {!p.readOnly && p.uploaded_by === userId && <button type="button" className="thumb-remove" aria-label="Delete photo" onClick={() => removeSaved(p)}><X size={14} /></button>}
                 </div>
               ))}
             </div>

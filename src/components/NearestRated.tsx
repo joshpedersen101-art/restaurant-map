@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Trophy } from 'lucide-react';
 import { useAppData } from '../hooks/useAppData';
 import { useGeolocation } from '../hooks/useGeolocation';
 import { useSettings } from '../hooks/useSettings';
-import { useFormatPrice } from '../hooks/useAppData';
-import { distanceKm, formatDistance } from '../lib/format';
+import { distanceKm, formatDistance, PRICE_LABELS } from '../lib/format';
+import { PlaceName } from './PlaceRow';
 import { RatingBadge } from './Rating';
 import type { Restaurant } from '../types';
 
@@ -16,9 +17,9 @@ const MIN_OPTIONS = [
 /** Places you've rated, closest to you first. Tap one to jump to it on the map. */
 export function NearestRated({ onPick }: { onPick: (r: Restaurant) => void }) {
   const { restaurants } = useAppData();
-  const { position, denied } = useGeolocation();
+  const { position, denied, request } = useGeolocation();
+  useEffect(() => request(), [request]);
   const { units } = useSettings();
-  const formatPrice = useFormatPrice();
   const [min, setMin] = useState(0);
 
   const rated = useMemo(() => restaurants.filter((r) => r.status === 'visited' && r.combinedRating != null), [restaurants]);
@@ -33,7 +34,7 @@ export function NearestRated({ onPick }: { onPick: (r: Restaurant) => void }) {
 
   return (
     <div className="nearest">
-      <h2>🏆 Nearest rated places</h2>
+      <h2 className="with-icon"><Trophy size={20} aria-hidden /> Nearest rated places</h2>
       <div className="segmented small" role="radiogroup" aria-label="Minimum rating">
         {MIN_OPTIONS.map((o) => (
           <button key={o.min} type="button" role="radio" aria-checked={min === o.min} className={min === o.min ? 'on' : ''} onClick={() => setMin(o.min)}>
@@ -52,8 +53,8 @@ export function NearestRated({ onPick }: { onPick: (r: Restaurant) => void }) {
           <button key={r.id} className="list-item" onClick={() => onPick(r)}>
             <RatingBadge value={r.combinedRating} label="Combined rating" />
             <div className="list-main">
-              <div className="list-title">{r.is_favorite && '❤️ '}{r.name}</div>
-              <div className="muted small">{[r.cuisine, formatPrice(r.price_level), r.city].filter(Boolean).join(' · ')}</div>
+              <div className="list-title"><PlaceName r={r} /></div>
+              <div className="muted small">{[r.cuisine, r.price_level != null && PRICE_LABELS[r.price_level], r.city].filter(Boolean).join(' · ')}</div>
             </div>
             <div className="list-side">
               <span className="nearest-dist">{formatDistance(km, units)}</span>

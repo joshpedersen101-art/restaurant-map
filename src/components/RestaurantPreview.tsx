@@ -1,3 +1,4 @@
+import { Bookmark } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useFormatPrice, useAppData } from '../hooks/useAppData';
 import { useGeolocation } from '../hooks/useGeolocation';
@@ -7,6 +8,7 @@ import { cuisineEmoji } from '../lib/cuisine';
 import { PhotoImg } from './PhotoImg';
 import { RatingsRow } from './RatingsRow';
 import { DeletePlaceLink } from './DeletePlace';
+import { PlaceName } from './PlaceRow';
 import type { Restaurant } from '../types';
 
 /** What you see after tapping a pin: laid out like the restaurant page (photos on top, then everyone's scores). */
@@ -22,19 +24,19 @@ export function RestaurantPreview({ r }: { r: Restaurant }) {
   return (
     <div className="preview">
       {r.photos.length > 0 ? (
-        <div className="carousel preview-carousel" aria-label="Photos">
+        <div className="carousel preview-carousel" role="region" aria-label="Photos" tabIndex={0}>
           {r.photos.map((p) => <PhotoImg key={p.id} photo={p} className="carousel-img" alt={r.name} />)}
         </div>
       ) : (
         <div className="detail-hero preview-hero" aria-hidden>{cuisineEmoji(r.cuisine)}</div>
       )}
 
-      <h2 className="preview-title">{r.is_favorite && '❤️ '}{r.name}</h2>
+      <h2 className="preview-title"><PlaceName r={r} /></h2>
       <div className="muted">
         {[r.cuisine, formatPrice(r.price_level), position && formatDistance(distanceKm(position, r), units)].filter(Boolean).join(' · ')}
       </div>
       {r.status === 'want_to_try' ? (
-        <span className="pill want">🔖 Want to try</span>
+        <span className="pill want"><Bookmark size={13} /> Want to try</span>
       ) : (
         <div className="muted small">Last visit {formatDate(r.lastVisitDate) || '–'} · added by {nameOf(r.created_by)}</div>
       )}

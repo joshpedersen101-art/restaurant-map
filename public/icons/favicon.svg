@@ -1,8 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#4f7942"/>
-  <path d="M256 92c-75 0-136 59-136 132 0 96 136 200 136 200s136-104 136-200c0-73-61-132-136-132z" fill="#fff8f1"/>
-  <g fill="#4f7942">
-    <path d="M206 150h12v58h10v-58h12v58h10v-58h12v70c0 16-11 28-26 31v76h-16v-76c-15-3-26-15-26-31z" transform="translate(-14 0)"/>
-    <path d="M300 150c-20 6-32 32-32 62v34h18v81h16V150z" transform="translate(10 0)"/>
-  </g>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5f9150"/><stop offset="1" stop-color="#3f6634"/></linearGradient></defs><rect width="512" height="512" rx="112" fill="url(#g)"/><path d="M256 470C256 470 96 368.8 96 212A160 160 0 1 1 416 212C416 368.8 256 470 256 470Z" fill="#fff8f1"/><g transform="translate(256 106)"><path d="M-69 15V53.121599999999994A69 69 0 0 0 -18.6 120.1216V219.4A18.6 18.6 0 0 0 18.6 219.4V120.1216A69 69 0 0 0 69 53.121599999999994V15A15 15 0 0 0 39 15V51.407999999999994H15V15A15 15 0 0 0 -15 15V51.407999999999994H-39V15A15 15 0 0 0 -69 15Z" fill="#426b37"/></g></svg>

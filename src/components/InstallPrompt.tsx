@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { CircleCheck, EllipsisVertical, Menu, Share, Smartphone, SquarePlus } from 'lucide-react';
 import { BottomSheet } from './BottomSheet';
 import { canPromptInstall, isInAppBrowser, isIOSDevice, isStandalone, onInstallChange, promptInstall } from '../lib/install';
 
@@ -57,7 +58,7 @@ export function InstallPrompt({ open: forced, onClose }: { open?: boolean; onClo
             <img src="icons/icon-192.png" alt="" className="install-app-icon" />
             <h2>Want to add Food Map to your home screen?</h2>
             <p className="muted">It'll open full screen like a normal app, no App Store needed.</p>
-            <button className="btn block" onClick={yes}>📲 Yes, add it</button>
+            <button className="btn block" onClick={yes}><Smartphone size={18} /> Yes, add it</button>
             <button className="btn secondary block" onClick={() => close()}>Not now</button>
           </div>
         )}
@@ -67,8 +68,8 @@ export function InstallPrompt({ open: forced, onClose }: { open?: boolean; onClo
             <h2>Add to Home Screen</h2>
             <p className="muted small">iPhone doesn't let websites add themselves, so it's 3 quick taps:</p>
             <ol className="steps big">
-              <li>Tap the <b>☰</b> button (three lines, next to the address bar), then tap <b>Share</b> <span aria-hidden>⬆️</span>.</li>
-              <li>Scroll down and tap <b>Add to Home Screen</b> <span aria-hidden>➕</span> <span className="muted small">(tap <b>View More</b> if you don't see it)</span>.</li>
+              <li>Tap the <Menu size={17} className="inline-icon" aria-hidden /> button (three lines, next to the address bar), then tap <b>Share</b> <Share size={17} className="inline-icon" aria-hidden />.</li>
+              <li>Scroll down and tap <b>Add to Home Screen</b> <SquarePlus size={17} className="inline-icon" aria-hidden /> <span className="muted small">(tap <b>View More</b> if you don't see it)</span>.</li>
               <li>Make sure <b>Open as Web App</b> is on (if shown), then tap <b>Add</b>.</li>
             </ol>
             <p className="muted small">Then open <b>Food Map</b> from your home screen and sign in once there.</p>
@@ -80,7 +81,7 @@ export function InstallPrompt({ open: forced, onClose }: { open?: boolean; onClo
           <div className="install-steps">
             <h2>Add to Home screen</h2>
             <ol className="steps big">
-              <li>Tap the browser menu <b>⋮</b> (top right).</li>
+              <li>Tap the browser menu <EllipsisVertical size={17} className="inline-icon" aria-hidden /> (top right).</li>
               <li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li>
               <li>Tap <b>Install</b> / <b>Add</b>.</li>
             </ol>
@@ -103,7 +104,7 @@ export function InstallPrompt({ open: forced, onClose }: { open?: boolean; onClo
 
         {step === 'done' && (
           <div className="install-ask">
-            <div className="logo" aria-hidden>🎉</div>
+            <span className="icon-circle" aria-hidden><CircleCheck size={30} /></span>
             <h2>Added!</h2>
             <p className="muted">Open <b>Food Map</b> from your home screen.</p>
             <button className="btn block" onClick={() => close(false)}>OK</button>

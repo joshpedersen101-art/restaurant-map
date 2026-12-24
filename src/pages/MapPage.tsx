@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { ChevronRight, LocateFixed, MapPin, MapPinned, Plus, Search, Trophy } from 'lucide-react';
 import { AdvancedMarker, ColorScheme, Map, useMap, useMapsLibrary, type MapCameraChangedEvent, type MapMouseEvent } from '@vis.gl/react-google-maps';
 import { config, DEFAULT_CENTER } from '../lib/config';
 import { applyFilters } from '../lib/filters';
@@ -18,6 +19,10 @@ import { NearbyList } from '../components/NearbyList';
 import { InstallPrompt } from '../components/InstallPrompt';
 import { ThemeToggle } from '../components/ThemeToggle';
 import { NearestRated } from '../components/NearestRated';
+import { ErrorNote, ListSkeleton, LoadFailed, RetryButton } from '../components/LoadState';
+import { PlaceRow } from '../components/PlaceRow';
+import { RatingBadge } from '../components/Rating';
+import { useWideScreen } from '../hooks/useMediaQuery';
 import type { Restaurant, RestaurantDraft } from '../types';
 
 // Remember where the map was when you switch tabs and come back.
@@ -36,10 +41,13 @@ const NO_SHEET: Sheet = { kind: 'none' };
 
 export function MapPage() {
   const navigate = useNavigate();
-  const { restaurants, userId, error, dataLoading } = useAppData();
+  const { restaurants, userId, error, loadState } = useAppData();
   const { filters } = useFilters();
   const { isDark } = useSettings();
-  const { position } = useGeolocation();
+  const { position, request } = useGeolocation();
+  const wide = useWideScreen();
+  // The map is the first screen that needs your location, so this is where the phone asks.
+  useEffect(() => request(), [request]);
   const location = useLocation();
   // The open sheet is part of the browser history: Back closes it, and coming back from a place's page reopens it.
   const navState = location.state as { sheet?: Sheet; overlay?: number } | null;
@@ -48,6 +56,7 @@ export function MapPage() {
   const searchInput = useRef<HTMLInputElement>(null);
 
   const visible = useMemo(() => applyFilters(restaurants, filters, userId), [restaurants, filters, userId]);
+  const byScore = useMemo(() => [...visible].sort((a, b) => (b.combinedRating ?? -1) - (a.combinedRating ?? -1) || a.name.localeCompare(b.name)), [visible]);
   const selected = sheet.kind === 'restaurant' ? restaurants.find((r) => r.id === sheet.id) ?? null : null;
   const closedKey = useRef<string | null>(null);
   useEffect(() => { closedKey.current = null; }, [location.key]);
@@ -60,13 +69,42 @@ export function MapPage() {
   const goAdd = (draft: RestaurantDraft, reverse = false) => navigate('/add', { state: { draft, reverse }, replace: sheet.kind !== 'none' });
 
   // The place in the open pop-up was deleted → close it.
-  const gone = sheet.kind === 'restaurant' && !selected && !dataLoading && !navState?.overlay && restaurants.length > 0;
+  const gone = sheet.kind === 'restaurant' && !selected && loadState === 'ready' && !navState?.overlay && restaurants.length > 0;
   useEffect(() => {
     if (gone) close();
   }, [gone, close]);
 
+  const search = <PlaceSearch inputRef={searchInput} onPickSaved={(r) => focusRestaurant(r, setSheet)} onPickNew={(d) => goAdd(d)} />;
+
   return (
     <div className="map-page">
+      {wide && (
+        <aside className="map-side" aria-label="Places">
+          <div className="map-side-top">
+            {search}
+            <FilterBar />
+            <ErrorNote />
+          </div>
+          <div className="map-side-list">
+            {loadState === 'loading' && <ListSkeleton />}
+            {loadState === 'failed' && <LoadFailed />}
+            {loadState === 'ready' && byScore.length === 0 && (
+              <p className="muted">{restaurants.length === 0 ? 'No restaurants yet. Search above, or press + on the map to add your first one.' : 'Nothing matches. Try different filters.'}</p>
+            )}
+            <ol className="list">
+              {byScore.map((r) => (
+                <li key={r.id}>
+                  <button className={`list-item ${selected?.id === r.id ? 'on' : ''}`} onClick={() => focusRestaurant(r, setSheet)}>
+                    <PlaceRow r={r} />
+                    {r.status === 'visited' && <RatingBadge value={r.combinedRating} />}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </aside>
+      )}
+      <div className="map-area">
       <Map
         key={isDark ? 'dark' : 'light'}
         mapId={config.googleMapId}
@@ -94,19 +132,28 @@ export function MapPage() {
       <ThemeToggle className="on-map" />
       <RecenterButton />
 
-      <div className="map-top">
-        <PlaceSearch inputRef={searchInput} onPickSaved={(r) => focusRestaurant(r, setSheet)} onPickNew={(d) => goAdd(d)} />
-        <FilterBar />
-        {error && <div className="toast error">{error}</div>}
-        {!dataLoading && restaurants.length === 0 && !error && (
-          <div className="toast">No restaurants yet. Tap <b>+</b> to add your first one!</div>
-        )}
-      </div>
+      {!wide && (
+        <div className="map-top">
+          {search}
+          <FilterBar />
+          <ErrorNote />
+          {loadState === 'loading' && <div className="toast loading-note" role="status"><span className="spinner" aria-hidden /> Loading your places…</div>}
+          {loadState === 'failed' && (
+            <div className="toast error error-note" role="alert">
+              <span className="grow">Couldn't load your places. {error}</span>
+              <RetryButton className="btn secondary small" />
+            </div>
+          )}
+          {loadState === 'ready' && restaurants.length === 0 && (
+            <div className="toast">No restaurants yet. Tap <b>+</b> to add your first one!</div>
+          )}
+        </div>
+      )}
 
       <InstallPrompt />
 
-      <button className="fab" aria-label="Add a restaurant" onClick={() => setSheet({ kind: 'add-menu' })}>+</button>
-      <button className="nearest-btn" onClick={() => setSheet({ kind: 'nearest' })}>🏆 Nearest rated</button>
+      <button className="fab" aria-label="Add a restaurant" onClick={() => setSheet({ kind: 'add-menu' })}><Plus size={30} /></button>
+      <button className="nearest-btn" onClick={() => setSheet({ kind: 'nearest' })}><Trophy size={18} /> Nearest rated</button>
 
       <BottomSheet open={sheet.kind === 'nearest'} onClose={close} label="Nearest rated places" ownsBack>
         {sheet.kind === 'nearest' && <NearestRated onPick={(r) => focusRestaurant(r, setSheet)} />}
@@ -120,13 +167,13 @@ export function MapPage() {
         <h2>Add a restaurant</h2>
         <div className="menu">
           <button className="menu-item" onClick={() => { close(); setTimeout(() => searchInput.current?.focus(), 50); }}>
-            <span aria-hidden>🔍</span><div><b>Search by name</b><div className="muted small">Anywhere in the world</div></div>
+            <Search aria-hidden /><div className="grow"><b>Search by name</b><div className="muted small">Anywhere in the world</div></div><ChevronRight size={18} className="muted" aria-hidden />
           </button>
           <button className="menu-item" onClick={() => setSheet({ kind: 'nearby' })}>
-            <span aria-hidden>📍</span><div><b>Restaurants near me</b><div className="muted small">For when you're sitting in one right now</div></div>
+            <LocateFixed aria-hidden /><div className="grow"><b>Restaurants near me</b><div className="muted small">For when you're sitting in one right now</div></div><ChevronRight size={18} className="muted" aria-hidden />
           </button>
           <button className="menu-item" onClick={() => { goAdd(lastCamera ? { lat: lastCamera.center.lat, lng: lastCamera.center.lng } : { ...(position ?? DEFAULT_CENTER) }, true); }}>
-            <span aria-hidden>📌</span><div><b>Drop a pin at map center</b><div className="muted small">For food trucks or places Google doesn't know. Tip: long-press the map too.</div></div>
+            <MapPinned aria-hidden /><div className="grow"><b>Drop a pin at map center</b><div className="muted small">For food trucks or places Google doesn't know. Tip: long-press the map too.</div></div><ChevronRight size={18} className="muted" aria-hidden />
           </button>
         </div>
       </BottomSheet>
@@ -144,7 +191,7 @@ export function MapPage() {
       <BottomSheet open={sheet.kind === 'pin'} onClose={close} label="Add a restaurant here" ownsBack>
         {sheet.kind === 'pin' && (
           <>
-            <h2>📌 Add a restaurant here?</h2>
+            <h2 className="with-icon"><MapPin size={20} /> Add a restaurant here?</h2>
             <p className="muted">{sheet.lat.toFixed(5)}, {sheet.lng.toFixed(5)}</p>
             <div className="row gap">
               <button className="btn" onClick={() => { goAdd({ lat: sheet.lat, lng: sheet.lng }, true); }}>Add here</button>
@@ -166,6 +213,7 @@ export function MapPage() {
           </>
         )}
       </BottomSheet>
+      </div>
     </div>
   );
 }
@@ -227,7 +275,7 @@ function MapEffects({ onPoiClick }: { onPoiClick: (d: RestaurantDraft) => void }
 
 function RecenterButton() {
   const map = useMap();
-  const { position, denied } = useGeolocation();
+  const { position, denied, request } = useGeolocation();
   return (
     <button
       className="recenter"
@@ -238,10 +286,12 @@ function RecenterButton() {
           map.setZoom(15);
         } else if (denied) {
           alert('Location is turned off for this app. Turn it on in your phone settings to see where you are.');
+        } else {
+          request();
         }
       }}
     >
-      ◎
+      <LocateFixed size={22} />
     </button>
   );
 }

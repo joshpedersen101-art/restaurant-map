@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link2 } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Header } from '../components/Header';
 import { PhotoPicker } from '../components/PhotoPicker';
@@ -6,6 +7,7 @@ import { PhotoImg } from '../components/PhotoImg';
 import { RatingPanel } from '../components/RatingFields';
 import { UnsavedChangesPrompt } from '../components/UnsavedChangesPrompt';
 import { useAppData, useRestaurant } from '../hooks/useAppData';
+import { PlaceMissing } from '../components/LoadState';
 import * as api from '../lib/api';
 import { formatDate } from '../lib/format';
 import { finishTo } from '../lib/history';
@@ -33,13 +35,13 @@ export function RatingForm() {
     }
   }, [rating, draft]);
 
-  if (!r || !map) return <div className="page"><Header title="Rating" /><div className="content muted">Loading…</div></div>;
+  if (!r || !map) return <PlaceMissing title="Rating" />;
   if (!rating) return <div className="page"><Header title="Rating" /><div className="content">This rating was deleted.</div></div>;
   if (rating.readOnly) {
     return (
       <div className="page">
         <Header title="Rating" />
-        <div className="content"><p>🔗 This rating is on <b>{r.linkedFrom?.name ?? 'a partner map'}</b>, so it can only be changed there.</p></div>
+        <div className="content"><p><Link2 size={16} className="inline-icon" aria-hidden /> This rating is on <b>{r.linkedFrom?.name ?? 'a partner map'}</b>, so it can only be changed there.</p></div>
       </div>
     );
   }
@@ -80,7 +82,7 @@ export function RatingForm() {
       <Header title={`${isMe ? 'Your' : `${nameOf(rating.user_id)}'s`} rating`} />
       <UnsavedChangesPrompt when={dirty} what="rating" leaving={leaving} />
       <form className="content form" onSubmit={save}>
-        <p className="muted small">⭐ {r.name} · {formatDate(rating.date)} · not a visit</p>
+        <p className="muted small">{r.name} · {formatDate(rating.date)} · not a visit</p>
         {draft && (
           <RatingPanel
             value={draft}
@@ -94,14 +96,12 @@ export function RatingForm() {
         )}
         <div className="field">
           <span>Photos</span>
-          {photos.length > 0 && <div className="thumbs">{photos.map((p) => <PhotoImg key={p.id} photo={p} className="thumb-img" />)}</div>}
+          {photos.length > 0 && <div className="thumbs">{photos.map((p) => <PhotoImg key={p.id} photo={p} className="thumb-img" small />)}</div>}
           <PhotoPicker files={files} onChange={setFiles} />
         </div>
-        {error && <p className="error">{error}</p>}
-        <div className="form-actions">
-          <div className="sticky-save">
-            <button className="btn block" disabled={saving}>{saving ? 'Saving…' : 'Save rating'}</button>
-          </div>
+        <div className="sticky-save">
+          {error && <p className="error" role="alert">{error}</p>}
+          <button className="btn block" disabled={saving}>{saving ? 'Saving…' : 'Save rating'}</button>
         </div>
       </form>
     </div>

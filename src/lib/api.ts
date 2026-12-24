@@ -1,9 +1,11 @@
 import { supabase } from './supabase';
+import { toFriendly } from './errors';
 import { compressImage } from './image';
+import { photoFiles, thumbPath } from './photos';
 import type { Dish, FoodMap, MapRef, Photo, Profile, Rating, Restaurant, RestaurantDraft, RestaurantRow, Visit } from '../types';
 
-function check<T>(res: { data: T; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message);
+function check<T>(res: { data: T; error: { message: string; code?: string } | null }): T {
+  if (res.error) throw toFriendly(res.error);
   return res.data;
 }
 
@@ -191,12 +193,15 @@ export async function deleteRestaurant(r: Restaurant) {
   // Delete the place first (its visits, ratings and photo rows go with it), then tidy up the photo files.
   const gone = check(await supabase.from('restaurants').delete().eq('id', r.id).select('id')) as { id: string }[];
   if (!gone.length) throw new Error("Couldn't delete this place. Only the person who added it can delete it.");
-  if (r.photos.length) await supabase.storage.from('photos').remove(r.photos.map((p) => p.storage_path));
+  if (r.photos.length) await supabase.storage.from('photos').remove(r.photos.flatMap((p) => photoFiles(p.storage_path)));
 }
 
 // ---------- visits, ratings & dishes ----------
 
-export type RatingInput = Pick<Rating, 'overall_rating' | 'food_rating' | 'service_rating' | 'atmosphere_rating' | 'value_rating' | 'notes'>;
+export type RatingInput = Pick<Rating, 'food_rating' | 'service_rating' | 'atmosphere_rating' | 'value_rating' | 'notes'> & {
+  /** Null until a score has been picked. Ratings are only saved once there is one (see readyRatings). */
+  overall_rating: number | null;
+};
 /** Ratings being entered, keyed by whose rating it is (null = that person isn't rating). */
 export type RatingDrafts = Record<string, RatingInput | null>;
 export type DishInput = { name: string; rating: number | null; would_order_again: boolean | null };
@@ -287,10 +292,14 @@ export async function deleteVisit(id: string) {
 
 export async function uploadPhotos(mapId: string, restaurantId: string, visitId: string | null, files: File[]) {
   for (const file of files) {
-    const blob = await compressImage(file);
-    const path = `${mapId}/${restaurantId}/${crypto.randomUUID()}.jpg`;
-    const up = await supabase.storage.from('photos').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
-    if (up.error) throw new Error(up.error.message);
+    const { full, thumb } = await compressImage(file);
+    const path = `${mapId}/${restaurantId}/${crypto.randomUUID()}_l.jpg`;
+    const options = { contentType: 'image/jpeg', cacheControl: '31536000' };
+    const up = await supabase.storage.from('photos').upload(path, full, options);
+    if (up.error) throw toFriendly(up.error);
+    // The small copy is a bonus: if it fails, lists just show the full photo.
+    const small = await supabase.storage.from('photos').upload(thumbPath(path)!, thumb, options);
+    if (small.error) console.error(small.error);
     check(await supabase.from('photos').insert({ restaurant_id: restaurantId, visit_id: visitId, storage_path: path }));
   }
 }
@@ -299,14 +308,14 @@ export async function uploadPhotos(mapId: string, restaurantId: string, visitId:
 export async function deletePhoto(p: Photo) {
   const gone = check(await supabase.from('photos').delete().eq('id', p.id).select('id'));
   if (!gone?.length) throw new Error('You can only delete photos you added.');
-  await supabase.storage.from('photos').remove([p.storage_path]);
+  await supabase.storage.from('photos').remove(photoFiles(p.storage_path));
 }
 
 /** Private photos need temporary signed links. Valid for 7 days. */
 export async function signPhotoUrls(paths: string[]): Promise<Record<string, string>> {
   if (!paths.length) return {};
   const { data, error } = await supabase.storage.from('photos').createSignedUrls(paths, 60 * 60 * 24 * 7);
-  if (error) throw new Error(error.message);
+  if (error) throw toFriendly(error);
   const out: Record<string, string> = {};
   for (const d of data ?? []) if (d.path && d.signedUrl) out[d.path] = d.signedUrl;
   return out;

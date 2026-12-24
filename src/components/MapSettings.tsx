@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
+import { Mail, Plus, User } from 'lucide-react';
 import { useAppData } from '../hooks/useAppData';
 import * as api from '../lib/api';
-import { mapIcon } from './MapSwitcher';
+import { MapIcon } from './MapSwitcher';
 
 /**
  * Settings for the map you're on.
@@ -68,13 +69,13 @@ export function MapSettings({ flash }: { flash: (msg: string) => void }) {
         <span className="muted small">Invite code</span>
         <code className="invite-code">{map.invite_code}</code>
       </div>
-      <button className="btn block" onClick={shareInvite}>📨 Send invite link</button>
+      <button className="btn block" onClick={shareInvite}><Mail size={18} /> Send invite link</button>
     </>
   );
 
   return (
     <section className="card map-settings">
-      <h2>{mapIcon(map)} {isGroup ? 'Combined map' : 'Partner map'}</h2>
+      <h2 className="with-icon"><MapIcon kind={map.kind} size={20} /> {isGroup ? 'Combined map' : 'Partner map'}</h2>
       <p className="muted small">
         {isGroup
           ? `For everyone: ${members.length} ${members.length === 1 ? 'person' : 'people'}. Partner maps shown here are view only.`
@@ -94,7 +95,7 @@ export function MapSettings({ flash }: { flash: (msg: string) => void }) {
       </label>
       <div className="field">
         <span>Members</span>
-        <ul className="plain">{members.map((m) => <li key={m.id}>👤 {nameOf(m.id) === 'You' ? `${m.display_name} (you)` : m.display_name}</li>)}</ul>
+        <ul className="plain">{members.map((m) => <li key={m.id} className="with-icon"><User size={16} aria-hidden /> {nameOf(m.id) === 'You' ? `${m.display_name} (you)` : m.display_name}</li>)}</ul>
       </div>
 
       {isGroup ? (
@@ -127,7 +128,8 @@ export function MapSettings({ flash }: { flash: (msg: string) => void }) {
         <ul className="plain link-list">
           {linked.map((l) => (
             <li key={l.id} className="link-item">
-              <span className="grow">{isGroup ? '💑' : '🌍'} <b>{l.name}</b>{!isGroup && <span className="muted small"> · sharing live</span>}</span>
+              <MapIcon kind={isGroup ? 'partner' : 'group'} />
+              <span className="grow"><b>{l.name}</b>{!isGroup && <span className="muted small"> · sharing live</span>}</span>
               {!isGroup && <button className="link-btn small" onClick={() => switchMap(l.id)}>Open</button>}
               <button className="link-btn small danger-text" disabled={busy} onClick={() => (isGroup ? unlink(map.id, l.id, l.name) : unlink(l.id, map.id, `this map on ${l.name}`))}>
                 {isGroup ? 'Remove' : 'Stop sharing'}
@@ -137,11 +139,11 @@ export function MapSettings({ flash }: { flash: (msg: string) => void }) {
         </ul>
         {linkable.map((m) => (
           <button key={m.id} className="btn secondary block" disabled={busy} onClick={() => run(() => (isGroup ? api.linkMap(map.id, m.id) : api.linkMap(m.id, map.id)), 'Shared')}>
-            {isGroup ? `💑 Show ${m.name} here` : `🌍 Share into ${m.name}`}
+            <MapIcon kind={m.kind} /> {isGroup ? `Show ${m.name} here` : `Share into ${m.name}`}
           </button>
         ))}
         {!isGroup && (
-          <button className="btn secondary block" disabled={busy} onClick={createCombined}>✨ Create a combined map</button>
+          <button className="btn secondary block" disabled={busy} onClick={createCombined}><Plus size={18} /> Create a combined map</button>
         )}
         {error && <p className="error small">{error}</p>}
       </div>

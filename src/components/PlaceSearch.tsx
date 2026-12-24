@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Search, X } from 'lucide-react';
 import { useMap, useMapsLibrary } from '@vis.gl/react-google-maps';
 import { FOOD_TYPES } from '../lib/config';
 import { DETAIL_FIELDS, placeToDraft } from '../lib/places';
@@ -97,7 +98,7 @@ export function PlaceSearch({ onPickSaved, onPickNew, inputRef }: Props) {
   return (
     <div className="search">
       <div className="search-box">
-        <span aria-hidden>🔍</span>
+        <Search size={20} className="muted" aria-hidden />
         <input
           ref={inputRef}
           type="search"
@@ -113,7 +114,7 @@ export function PlaceSearch({ onPickSaved, onPickNew, inputRef }: Props) {
           enterKeyHint="search"
         />
         {query && (
-          <button className="icon-btn small" aria-label="Clear search" onClick={reset}>×</button>
+          <button className="icon-btn small" aria-label="Clear search" onClick={reset}><X size={18} /></button>
         )}
       </div>
       {showList && (

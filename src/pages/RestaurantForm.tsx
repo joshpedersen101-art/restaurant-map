@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { Banknote, Bookmark, CalendarDays, ChevronDown, Heart, Link2, Utensils } from 'lucide-react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMapsLibrary } from '@vis.gl/react-google-maps';
 import { Header } from '../components/Header';
 import { emptyVisit, PhotosRow, VisitFields, type VisitState } from '../components/VisitFields';
 import { UnsavedChangesPrompt } from '../components/UnsavedChangesPrompt';
-import { NotesField, RatingsEditor } from '../components/RatingFields';
+import { NotesField, RatingsEditor, readyRatings, suggestedOverall } from '../components/RatingFields';
+import { PlaceMissing } from '../components/LoadState';
 import { useAppData, useRestaurant } from '../hooks/useAppData';
 import * as api from '../lib/api';
 import { CUISINES } from '../lib/config';
@@ -20,7 +22,7 @@ export function RestaurantForm() {
   const isEdit = !!id;
   const navigate = useNavigate();
   const location = useLocation();
-  const { map, refresh, priceBreaks, userId, members, restaurants } = useAppData();
+  const { map, refresh, priceBreaks, userId, members, restaurants, nameOf } = useAppData();
   const geocoding = useMapsLibrary('geocoding');
   const state = (location.state ?? {}) as { draft?: PlaceDraft; reverse?: boolean };
 
@@ -38,11 +40,11 @@ export function RestaurantForm() {
   const [visitState, setVisitState] = useState<VisitState>(() => emptyVisit(userId));
   const [asVisit, setAsVisit] = useState(true);
   const [tagText, setTagText] = useState('');
-  // Editing: everyone's current score (their latest rating), keyed by user id; null = not rated.
   // Editing: everyone's latest rating (score, stars, notes), keyed by user id; null = not rated.
   const [scores, setScores] = useState<api.RatingDrafts>({});
   // Editing: new photos to add (they go on the latest visit, if there is one).
   const [newPhotos, setNewPhotos] = useState<File[]>([]);
+  const [showDetails, setShowDetails] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(!isEdit);
@@ -100,17 +102,19 @@ export function RestaurantForm() {
     return (
       <div className="page">
         <Header title="Edit" />
-        <div className="content"><p>🔗 {editing.name} comes from <b>{editing.linkedFrom.name}</b>, so its details can only be changed on that map.</p></div>
+        <div className="content"><p><Link2 size={16} className="inline-icon" aria-hidden /> {editing.name} comes from <b>{editing.linkedFrom.name}</b>, so its details can only be changed on that map.</p></div>
       </div>
     );
   }
-  if (isEdit && !loaded) return <div className="page"><Header title="Edit" /><div className="content muted">Loading…</div></div>;
+  if (isEdit && !loaded) return <PlaceMissing title="Edit" />;
 
   const set = (patch: RestaurantDraft) => setDraft({ ...draft, ...patch });
 
   const save = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!draft.name?.trim()) return setError('Please give it a name.');
+    const { ratings, problem } = readyRatings(isEdit ? scores : visitState.ratings, nameOf);
+    if (problem && status === 'visited') return setError(problem);
     setSaving(true);
     setError(null);
     const payload: RestaurantDraft = {
@@ -128,7 +132,7 @@ export function RestaurantForm() {
         // removed ones are deleted.
         if (editing) {
           const fresh: api.RatingDrafts = {};
-          for (const [uid, d] of Object.entries(scores)) {
+          for (const [uid, d] of Object.entries(ratings)) {
             const current = editing.latestByUser[uid];
             if (current && d == null) await api.deleteRating(current.id);
             else if (current && d) {
@@ -157,10 +161,10 @@ export function RestaurantForm() {
         const row = await api.createRestaurant(map.id, payload);
         if (status === 'visited') {
           if (asVisit) {
-            const visitId = await api.saveVisit(row.id, visitState.visit_date, visitState.ratings, visitState.dishes);
+            const visitId = await api.saveVisit(row.id, visitState.visit_date, ratings, visitState.dishes);
             if (visitState.files.length) await api.uploadPhotos(map.id, row.id, visitId, visitState.files);
           } else {
-            await api.addRatings(row.id, visitState.ratings);
+            await api.addRatings(row.id, ratings);
             if (visitState.files.length) await api.uploadPhotos(map.id, row.id, null, visitState.files);
           }
         }
@@ -174,59 +178,76 @@ export function RestaurantForm() {
     }
   };
 
+  const scored = Object.values(visitState.ratings).some((d) => d && (d.overall_rating != null || d.notes?.trim() || suggestedOverall(d) != null));
+  // What's already filled in (from Google, say), so you can see it without opening More details.
+  const filledIn = [draft.cuisine, draft.price_level != null && PRICE_LABELS[draft.price_level], draft.address || [draft.city, draft.region].filter(Boolean).join(', '), tagText].filter(Boolean).join(' · ');
+
+  const favorite = (
+    <label className="toggle">
+      <input type="checkbox" checked={!!draft.is_favorite} onChange={(e) => set({ is_favorite: e.target.checked })} />
+      <span className="with-icon"><Heart size={18} className={draft.is_favorite ? 'fav-heart' : ''} aria-hidden /> Favorite</span>
+    </label>
+  );
+
+  const details = (
+    <>
+      <label className="field">
+        <span>Address</span>
+        <input value={draft.address ?? ''} onChange={(e) => set({ address: e.target.value })} placeholder="Address" />
+      </label>
+      <div className="row gap">
+        <label className="field grow">
+          <span>City</span>
+          <input value={draft.city ?? ''} onChange={(e) => set({ city: e.target.value })} />
+        </label>
+        <label className="field grow">
+          <span>State / region</span>
+          <input value={draft.region ?? ''} onChange={(e) => set({ region: e.target.value })} />
+        </label>
+      </div>
+      <label className="field">
+        <span>Country</span>
+        <input value={draft.country ?? ''} onChange={(e) => set({ country: e.target.value })} />
+      </label>
+
+      <div className="row gap">
+        <label className="field grow">
+          <span>Cuisine</span>
+          <input list="cuisines" value={draft.cuisine ?? ''} onChange={(e) => set({ cuisine: e.target.value })} placeholder="e.g. Mexican" />
+          <datalist id="cuisines">{CUISINES.map((c) => <option key={c} value={c} />)}</datalist>
+        </label>
+        <label className="field">
+          <span>Price</span>
+          <select value={draft.price_level ?? ''} onChange={(e) => set({ price_level: e.target.value === '' ? null : Number(e.target.value) })}>
+            <option value="">–</option>
+            {PRICE_LABELS.map((p, i) => <option key={p} value={i}>{priceLabel(i, priceBreaks)}</option>)}
+          </select>
+        </label>
+      </div>
+      {priceHint && <p className="muted small price-hint"><Banknote size={15} className="inline-icon" aria-hidden /> Google Maps says {formatPriceHint(priceHint)}</p>}
+
+      <label className="field">
+        <span>Tags <span className="muted small">(separate with commas)</span></span>
+        <input value={tagText} onChange={(e) => setTagText(e.target.value)} placeholder="date night, spicy, kid friendly" />
+      </label>
+    </>
+  );
+
   return (
     <div className="page">
       <Header title={isEdit ? 'Edit restaurant' : 'Add restaurant'} />
       <UnsavedChangesPrompt when={dirty} what={isEdit ? 'changes' : 'new restaurant'} leaving={leaving} />
       <form className="content form" onSubmit={save}>
         <div className="segmented" role="radiogroup" aria-label="Status">
-          <button type="button" role="radio" aria-checked={status === 'visited'} className={status === 'visited' ? 'on' : ''} onClick={() => setStatus('visited')}>🍽️ Been here</button>
-          <button type="button" role="radio" aria-checked={status === 'want_to_try'} className={status === 'want_to_try' ? 'on' : ''} onClick={() => setStatus('want_to_try')}>🔖 Want to try</button>
+          <button type="button" role="radio" aria-checked={status === 'visited'} className={status === 'visited' ? 'on' : ''} onClick={() => setStatus('visited')}><Utensils size={16} /> Been here</button>
+          <button type="button" role="radio" aria-checked={status === 'want_to_try'} className={status === 'want_to_try' ? 'on' : ''} onClick={() => setStatus('want_to_try')}><Bookmark size={16} /> Want to try</button>
         </div>
 
         <label className="field">
           <span>Name *</span>
           <input value={draft.name ?? ''} onChange={(e) => set({ name: e.target.value })} placeholder="Restaurant name" required />
         </label>
-        <label className="field">
-          <span>Address</span>
-          <input value={draft.address ?? ''} onChange={(e) => set({ address: e.target.value })} placeholder="Address" />
-        </label>
-        <div className="row gap">
-          <label className="field grow">
-            <span>City</span>
-            <input value={draft.city ?? ''} onChange={(e) => set({ city: e.target.value })} />
-          </label>
-          <label className="field grow">
-            <span>State / region</span>
-            <input value={draft.region ?? ''} onChange={(e) => set({ region: e.target.value })} />
-          </label>
-        </div>
-        <label className="field">
-          <span>Country</span>
-          <input value={draft.country ?? ''} onChange={(e) => set({ country: e.target.value })} />
-        </label>
-
-        <div className="row gap">
-          <label className="field grow">
-            <span>Cuisine</span>
-            <input list="cuisines" value={draft.cuisine ?? ''} onChange={(e) => set({ cuisine: e.target.value })} placeholder="e.g. Mexican" />
-            <datalist id="cuisines">{CUISINES.map((c) => <option key={c} value={c} />)}</datalist>
-          </label>
-          <label className="field">
-            <span>Price</span>
-            <select value={draft.price_level ?? ''} onChange={(e) => set({ price_level: e.target.value === '' ? null : Number(e.target.value) })}>
-              <option value="">–</option>
-              {PRICE_LABELS.map((p, i) => <option key={p} value={i}>{priceLabel(i, priceBreaks)}</option>)}
-            </select>
-          </label>
-        </div>
-        {priceHint && <p className="muted small price-hint">💵 Google Maps says {formatPriceHint(priceHint)}</p>}
-
-        <label className="field">
-          <span>Tags <span className="muted small">(separate with commas)</span></span>
-          <input value={tagText} onChange={(e) => setTagText(e.target.value)} placeholder="date night, spicy, kid friendly" />
-        </label>
+        {isEdit && details}
 
         {(status === 'want_to_try' || draft.notes) && (
           <NotesField
@@ -238,10 +259,7 @@ export function RestaurantForm() {
           />
         )}
 
-        <label className="toggle">
-          <input type="checkbox" checked={!!draft.is_favorite} onChange={(e) => set({ is_favorite: e.target.checked })} />
-          <span>❤️ Favorite</span>
-        </label>
+        {isEdit && favorite}
 
         {isEdit && editing && status === 'visited' && (
           <>
@@ -255,21 +273,37 @@ export function RestaurantForm() {
           </>
         )}
 
-        {!isEdit && status === 'visited' && (
+        {!isEdit && (
           <>
-            <h2 className="section-title">{asVisit ? 'Your visit' : 'Ratings'}</h2>
-            <label className="toggle">
-              <input type="checkbox" checked={asVisit} onChange={(e) => setAsVisit(e.target.checked)} />
-              <span>🗓️ Log this as a visit</span>
-            </label>
-            <p className="muted small toggle-hint">{asVisit ? 'Counts toward your visit stats. One visit can hold both of your ratings.' : 'Just rating it. This won\'t count as a visit.'}</p>
-            <VisitFields value={visitState} onChange={setVisitState} restaurantName={draft.name ?? ''} asVisit={asVisit} />
+            {status === 'visited' && (
+              <>
+                <VisitFields value={visitState} onChange={setVisitState} restaurantName={draft.name ?? ''} asVisit={asVisit} />
+                <div>
+                  <label className="toggle">
+                    <input type="checkbox" checked={asVisit} onChange={(e) => setAsVisit(e.target.checked)} />
+                    <span className="with-icon"><CalendarDays size={18} aria-hidden /> Log this as a visit</span>
+                  </label>
+                  <p className="muted small toggle-hint">{asVisit ? 'Counts toward your visit stats. One visit can hold both of your ratings.' : 'Just rating it. This won\'t count as a visit.'}</p>
+                </div>
+              </>
+            )}
+            {favorite}
+            <div className="more">
+              <button type="button" className="more-btn" aria-expanded={showDetails} onClick={() => setShowDetails(!showDetails)}>
+                <span className="grow">
+                  <b>More details</b>
+                  <span className="muted small one-line">{filledIn || 'Address, cuisine, price, tags'}</span>
+                </span>
+                <ChevronDown size={20} className={showDetails ? 'flip' : ''} aria-hidden />
+              </button>
+              {showDetails && <div className="form more-body">{details}</div>}
+            </div>
           </>
         )}
 
-        {error && <p className="error">{error}</p>}
-        <div className="form-actions">
-          <button className="btn block" disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
+        <div className="sticky-save">
+          {error && <p className="error" role="alert">{error}</p>}
+          <button className="btn block" disabled={saving}>{saving ? 'Saving…' : !isEdit && status === 'visited' && !scored ? 'Save without a rating' : 'Save'}</button>
         </div>
       </form>
     </div>

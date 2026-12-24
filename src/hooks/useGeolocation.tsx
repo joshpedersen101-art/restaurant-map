@@ -1,16 +1,22 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 interface Geo {
   position: { lat: number; lng: number } | null;
   denied: boolean;
+  /** Start using the phone's location. The first time, this is what makes the phone ask for permission. */
+  request: () => void;
 }
 
-const Ctx = createContext<Geo>({ position: null, denied: false });
+const Ctx = createContext<Geo>({ position: null, denied: false, request: () => {} });
 
-/** Watches the phone's location once for the whole app. */
+/** Watches the phone's location once for the whole app, starting when a screen that needs it asks. */
 export function GeolocationProvider({ children }: { children: ReactNode }) {
-  const [geo, setGeo] = useState<Geo>({ position: null, denied: false });
+  const [wanted, setWanted] = useState(false);
+  const [geo, setGeo] = useState<Omit<Geo, 'request'>>({ position: null, denied: false });
+  const request = useCallback(() => setWanted(true), []);
+
   useEffect(() => {
+    if (!wanted) return;
     if (!('geolocation' in navigator)) {
       setGeo({ position: null, denied: true });
       return;
@@ -21,8 +27,10 @@ export function GeolocationProvider({ children }: { children: ReactNode }) {
       { enableHighAccuracy: true, maximumAge: 30_000, timeout: 20_000 },
     );
     return () => navigator.geolocation.clearWatch(id);
-  }, []);
-  return <Ctx.Provider value={geo}>{children}</Ctx.Provider>;
+  }, [wanted]);
+
+  const value = useMemo(() => ({ ...geo, request }), [geo, request]);
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
 export const useGeolocation = () => useContext(Ctx);

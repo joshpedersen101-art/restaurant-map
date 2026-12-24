@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
+import { Smartphone } from 'lucide-react';
 import { Header } from '../components/Header';
 import { InstallPrompt } from '../components/InstallPrompt';
 import { isStandalone } from '../lib/install';
 import { useAppData } from '../hooks/useAppData';
 import { PriceRangeSettings } from '../components/PriceRangeSettings';
 import { MapSettings } from '../components/MapSettings';
-import { mapIcon } from '../components/MapSwitcher';
+import { MapIcon } from '../components/MapSwitcher';
 import { useSettings, type Theme } from '../hooks/useSettings';
 import * as api from '../lib/api';
 import { exportCSV, exportJSON } from '../lib/export';
@@ -80,7 +81,7 @@ export function SettingsPage() {
           <section className="card">
             <h2>Install on your phone</h2>
             <p className="muted small">Put Food Map on your home screen so it opens like a normal app.</p>
-            <button className="btn block" onClick={() => setShowInstall(true)}>📲 Add to home screen</button>
+            <button className="btn block" onClick={() => setShowInstall(true)}><Smartphone size={18} /> Add to home screen</button>
           </section>
         )}
         <InstallPrompt open={showInstall} onClose={() => setShowInstall(false)} />
@@ -102,7 +103,7 @@ function MapsList() {
       <div className="map-list">
         {maps.map((m) => (
           <button key={m.id} className={`map-option ${m.id === map.id ? 'on' : ''}`} aria-current={m.id === map.id} onClick={() => switchMap(m.id)}>
-            <span className="map-option-icon" aria-hidden>{mapIcon(m)}</span>
+            <MapIcon kind={m.kind} size={22} />
             <span className="grow">
               <b>{m.name}</b>
               <span className="muted small">{m.kind === 'group' ? 'Combined map' : 'Partner map'}</span>

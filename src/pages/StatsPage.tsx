@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Header } from '../components/Header';
+import { ErrorNote, LoadFailed } from '../components/LoadState';
 import { useAppData } from '../hooks/useAppData';
 import { formatRating } from '../lib/format';
 
 export function StatsPage() {
-  const { restaurants, userId, partner } = useAppData();
+  const { restaurants, userId, partner, loadState } = useAppData();
   const [showTable, setShowTable] = useState(false);
 
   const s = useMemo(() => {
@@ -48,10 +49,29 @@ export function StatsPage() {
     </div>
   );
 
+  if (loadState !== 'ready') {
+    return (
+      <div className="page with-tabs">
+        <Header title="Stats" back={false} />
+        <div className="content">
+          {loadState === 'failed' ? <LoadFailed what="your stats" /> : (
+            <div role="status" aria-label="Loading">
+              <div className="stat-grid" aria-hidden>
+                {Array.from({ length: 8 }, (_, i) => <div key={i} className="stat-tile"><span className="skeleton line big" /><span className="skeleton line thin" /></div>)}
+              </div>
+              <div className="card skeleton chart-shape" aria-hidden />
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="page with-tabs">
       <Header title="Stats" back={false} />
       <div className="content">
+        <ErrorNote />
         <div className="stat-grid">
           {tile('Restaurants', s.places)}
           {tile('Visits', s.visits)}

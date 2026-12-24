@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Session } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import * as api from '../lib/api';
+import { forgetPhotoLinks, photoFiles, photoLinks } from '../lib/photos';
 import { DEFAULT_PRICE_BREAKS, isValidPriceBreaks, priceLabel, type PriceBreaks } from '../lib/format';
 import type { FoodMap, MapRef, Profile, Restaurant } from '../types';
 
@@ -24,9 +25,16 @@ interface AppData {
   me: Profile | null;
   partner: Profile | null;
   restaurants: Restaurant[];
-  dataLoading: boolean;
+  /** Has this map's list of places arrived yet? Until it has, an empty list doesn't mean there are no places. */
+  loadState: 'loading' | 'ready' | 'failed';
+  /** Same question for your list of maps, right after signing in. */
+  mapsState: 'loading' | 'ready' | 'failed';
   error: string | null;
+  /** Load everything again after an error. */
+  retry: () => Promise<void>;
   photoUrls: Record<string, string>;
+  /** A photo's link stopped working: get a new one (once). */
+  renewPhoto: (path: string) => void;
   refresh: () => Promise<void>;
   reloadMap: () => Promise<void>;
   nameOf: (userId: string | null | undefined) => string;
@@ -48,7 +56,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [members, setMembers] = useState<Profile[]>([]);
   const [people, setPeople] = useState<Profile[]>([]);
   const [restaurants, setRestaurants] = useState<Restaurant[]>([]);
-  const [dataLoading, setDataLoading] = useState(false);
+  // Which map / person the lists on screen belong to (null = still waiting for them).
+  const [loadedMapId, setLoadedMapId] = useState<string | null>(null);
+  const [mapsFor, setMapsFor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({});
   const photoUrlsRef = useRef(photoUrls);
@@ -65,6 +75,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     const { data } = supabase.auth.onAuthStateChange((event, s) => {
       setSession(s);
       if (event === 'PASSWORD_RECOVERY') setRecovering(true);
+      if (event === 'SIGNED_OUT') forgetPhotoLinks();
     });
     return () => data.subscription.unsubscribe();
   }, []);
@@ -74,6 +85,9 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     if (!userId) {
       setMap(null);
       setMaps([]);
+      setMapsFor(null);
+      setLoadedMapId(null);
+      setError(null);
       return;
     }
     setMapLoading(true);
@@ -89,6 +103,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       setMembers(mem);
       setLinked(links);
       setPeople(everyone);
+      setMapsFor(userId);
+      setError(null);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -105,6 +121,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       localStorage.setItem('currentMapId', id);
       if (id === mapIdRef.current) return;
       setRestaurants([]);
+      setLoadedMapId(null);
       await reloadMap();
     },
     [reloadMap],
@@ -119,23 +136,36 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const sourceKey = sources.map((m) => m.id).join(',');
   const refresh = useCallback(async () => {
     if (!map) return;
-    setDataLoading(true);
     try {
       const list = await api.listRestaurants(map, sources);
+      if (mapIdRef.current !== map.id) return; // switched maps while this was loading
       setRestaurants(list);
+      setLoadedMapId(map.id);
       setError(null);
-      const missing = list.flatMap((r) => r.photos.map((p) => p.storage_path)).filter((p) => !photoUrlsRef.current[p]);
+      const missing = list.flatMap((r) => r.photos.flatMap((p) => photoFiles(p.storage_path))).filter((p) => !photoUrlsRef.current[p]);
       if (missing.length) {
-        const signed = await api.signPhotoUrls(missing);
-        setPhotoUrls((prev) => ({ ...prev, ...signed }));
+        // The places are already on screen, so a problem here only means photos show up later.
+        const links = await photoLinks(missing).catch(() => ({}));
+        setPhotoUrls((prev) => ({ ...prev, ...links }));
       }
     } catch (e) {
-      setError(navigator.onLine ? (e as Error).message : "You're offline. Showing what was saved last time.");
-    } finally {
-      setDataLoading(false);
+      if (mapIdRef.current === map.id) setError((e as Error).message);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mapId, sourceKey]);
+
+  const retry = useCallback(async () => {
+    setError(null);
+    await reloadMap();
+    await refresh();
+  }, [reloadMap, refresh]);
+
+  const renewed = useRef(new Set<string>());
+  const renewPhoto = useCallback((path: string) => {
+    if (renewed.current.has(path)) return;
+    renewed.current.add(path);
+    photoLinks([path], true).then((links) => setPhotoUrls((prev) => ({ ...prev, ...links }))).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!mapId) {
@@ -244,16 +274,19 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
       me,
       partner,
       restaurants,
-      dataLoading,
+      loadState: map && loadedMapId === map.id ? 'ready' : error ? 'failed' : 'loading',
+      mapsState: userId && mapsFor === userId ? 'ready' : error ? 'failed' : 'loading',
       error,
+      retry,
       photoUrls,
+      renewPhoto,
       refresh,
       reloadMap,
       nameOf: (id) => (id === userId ? 'You' : people.find((m) => m.id === id)?.display_name || members.find((m) => m.id === id)?.display_name || 'Someone'),
       priceBreaks,
       setPriceBreaks,
     };
-  }, [session, userId, authLoading, recovering, map, maps, switchMap, linked, mapLoading, members, people, restaurants, dataLoading, error, photoUrls, refresh, reloadMap, priceBreaks, setPriceBreaks]);
+  }, [session, userId, authLoading, recovering, map, maps, switchMap, linked, mapLoading, members, people, restaurants, loadedMapId, mapsFor, error, retry, photoUrls, renewPhoto, refresh, reloadMap, priceBreaks, setPriceBreaks]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
