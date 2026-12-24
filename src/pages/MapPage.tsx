@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AdvancedMarker, ColorScheme, Map, useMap, useMapsLibrary, type MapCameraChangedEvent, type MapMouseEvent } from '@vis.gl/react-google-maps';
 import { config, DEFAULT_CENTER } from '../lib/config';
 import { applyFilters } from '../lib/filters';
+import { goBack } from '../lib/history';
 import { DETAIL_FIELDS, placeToDraft } from '../lib/places';
 import { useAppData } from '../hooks/useAppData';
 import { useFilters } from '../hooks/useFilters';
@@ -31,19 +32,38 @@ type Sheet =
   | { kind: 'pin'; lat: number; lng: number }
   | { kind: 'google-place'; draft: RestaurantDraft };
 
+const NO_SHEET: Sheet = { kind: 'none' };
+
 export function MapPage() {
   const navigate = useNavigate();
   const { restaurants, userId, error, dataLoading } = useAppData();
   const { filters } = useFilters();
   const { isDark } = useSettings();
   const { position } = useGeolocation();
-  const [sheet, setSheet] = useState<Sheet>({ kind: 'none' });
+  const location = useLocation();
+  // The open sheet is part of the browser history: Back closes it, and coming back from a place's page reopens it.
+  const navState = location.state as { sheet?: Sheet; overlay?: number } | null;
+  const sheet: Sheet = navState?.sheet ?? NO_SHEET;
+  const setSheet = (next: Sheet) => navigate('/', { state: { sheet: next }, replace: sheet.kind !== 'none', preventScrollReset: true });
   const searchInput = useRef<HTMLInputElement>(null);
 
   const visible = useMemo(() => applyFilters(restaurants, filters, userId), [restaurants, filters, userId]);
   const selected = sheet.kind === 'restaurant' ? restaurants.find((r) => r.id === sheet.id) ?? null : null;
-  const close = useCallback(() => setSheet({ kind: 'none' }), []);
-  const goAdd = (draft: RestaurantDraft, reverse = false) => navigate('/add', { state: { draft, reverse } });
+  const closedKey = useRef<string | null>(null);
+  useEffect(() => { closedKey.current = null; }, [location.key]);
+  const close = useCallback(() => {
+    if (closedKey.current === location.key) return; // a second tap while it's closing
+    closedKey.current = location.key;
+    goBack(navigate);
+  }, [navigate, location.key]);
+  // Takes the open sheet's place in the history, so Back from the form goes to the map.
+  const goAdd = (draft: RestaurantDraft, reverse = false) => navigate('/add', { state: { draft, reverse }, replace: sheet.kind !== 'none' });
+
+  // The place in the open pop-up was deleted → close it.
+  const gone = sheet.kind === 'restaurant' && !selected && !dataLoading && !navState?.overlay && restaurants.length > 0;
+  useEffect(() => {
+    if (gone) close();
+  }, [gone, close]);
 
   return (
     <div className="map-page">
@@ -88,15 +108,15 @@ export function MapPage() {
       <button className="fab" aria-label="Add a restaurant" onClick={() => setSheet({ kind: 'add-menu' })}>+</button>
       <button className="nearest-btn" onClick={() => setSheet({ kind: 'nearest' })}>🏆 Nearest rated</button>
 
-      <BottomSheet open={sheet.kind === 'nearest'} onClose={close} label="Nearest rated places">
+      <BottomSheet open={sheet.kind === 'nearest'} onClose={close} label="Nearest rated places" ownsBack>
         {sheet.kind === 'nearest' && <NearestRated onPick={(r) => focusRestaurant(r, setSheet)} />}
       </BottomSheet>
 
-      <BottomSheet open={!!selected} onClose={close} label="Restaurant">
+      <BottomSheet open={!!selected} onClose={close} label="Restaurant" ownsBack>
         {selected && <RestaurantPreview r={selected} />}
       </BottomSheet>
 
-      <BottomSheet open={sheet.kind === 'add-menu'} onClose={close} label="Add a restaurant">
+      <BottomSheet open={sheet.kind === 'add-menu'} onClose={close} label="Add a restaurant" ownsBack>
         <h2>Add a restaurant</h2>
         <div className="menu">
           <button className="menu-item" onClick={() => { close(); setTimeout(() => searchInput.current?.focus(), 50); }}>
@@ -105,42 +125,42 @@ export function MapPage() {
           <button className="menu-item" onClick={() => setSheet({ kind: 'nearby' })}>
             <span aria-hidden>📍</span><div><b>Restaurants near me</b><div className="muted small">For when you're sitting in one right now</div></div>
           </button>
-          <button className="menu-item" onClick={() => { close(); goAdd(lastCamera ? { lat: lastCamera.center.lat, lng: lastCamera.center.lng } : { ...(position ?? DEFAULT_CENTER) }, true); }}>
+          <button className="menu-item" onClick={() => { goAdd(lastCamera ? { lat: lastCamera.center.lat, lng: lastCamera.center.lng } : { ...(position ?? DEFAULT_CENTER) }, true); }}>
             <span aria-hidden>📌</span><div><b>Drop a pin at map center</b><div className="muted small">For food trucks or places Google doesn't know. Tip: long-press the map too.</div></div>
           </button>
         </div>
       </BottomSheet>
 
-      <BottomSheet open={sheet.kind === 'nearby'} onClose={close} label="Nearby restaurants">
+      <BottomSheet open={sheet.kind === 'nearby'} onClose={close} label="Nearby restaurants" ownsBack>
         {sheet.kind === 'nearby' && (
           <NearbyList
             center={position ?? lastCamera?.center ?? DEFAULT_CENTER}
             onPickSaved={(r) => focusRestaurant(r, setSheet)}
-            onPickNew={(d) => { close(); goAdd(d); }}
+            onPickNew={(d) => goAdd(d)}
           />
         )}
       </BottomSheet>
 
-      <BottomSheet open={sheet.kind === 'pin'} onClose={close} label="Add a restaurant here">
+      <BottomSheet open={sheet.kind === 'pin'} onClose={close} label="Add a restaurant here" ownsBack>
         {sheet.kind === 'pin' && (
           <>
             <h2>📌 Add a restaurant here?</h2>
             <p className="muted">{sheet.lat.toFixed(5)}, {sheet.lng.toFixed(5)}</p>
             <div className="row gap">
-              <button className="btn" onClick={() => { close(); goAdd({ lat: sheet.lat, lng: sheet.lng }, true); }}>Add here</button>
+              <button className="btn" onClick={() => { goAdd({ lat: sheet.lat, lng: sheet.lng }, true); }}>Add here</button>
               <button className="btn secondary" onClick={close}>Cancel</button>
             </div>
           </>
         )}
       </BottomSheet>
 
-      <BottomSheet open={sheet.kind === 'google-place'} onClose={close} label="Add this place">
+      <BottomSheet open={sheet.kind === 'google-place'} onClose={close} label="Add this place" ownsBack>
         {sheet.kind === 'google-place' && (
           <>
             <h2>{sheet.draft.name}</h2>
             <p className="muted">{sheet.draft.address}</p>
             <div className="row gap">
-              <button className="btn" onClick={() => { close(); goAdd(sheet.draft); }}>+ Add to our map</button>
+              <button className="btn" onClick={() => { goAdd(sheet.draft); }}>+ Add to our map</button>
               <button className="btn secondary" onClick={close}>Cancel</button>
             </div>
           </>

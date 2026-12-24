@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type RefObject } from 'react';
 import { useBlocker } from 'react-router-dom';
 import { BottomSheet } from './BottomSheet';
 
@@ -7,8 +7,8 @@ import { BottomSheet } from './BottomSheet';
  * the Back button, swiping back, or switching screens. Closing/reloading the
  * page gets the browser's own "leave site?" warning.
  */
-export function UnsavedChangesPrompt({ when, what = 'changes' }: { when: boolean; what?: string }) {
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => when && currentLocation.pathname !== nextLocation.pathname);
+export function UnsavedChangesPrompt({ when, what = 'changes', leaving }: { when: boolean; what?: string; /** Set to true once saved, so leaving isn't questioned. */ leaving?: RefObject<boolean> }) {
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => when && !leaving?.current && currentLocation.pathname !== nextLocation.pathname);
 
   useEffect(() => {
     if (!when) return;
@@ -27,7 +27,7 @@ export function UnsavedChangesPrompt({ when, what = 'changes' }: { when: boolean
 
   const open = blocker.state === 'blocked' && when;
   return (
-    <BottomSheet open={open} onClose={() => blocker.reset?.()} label="Discard changes?">
+    <BottomSheet open={open} onClose={() => blocker.reset?.()} label="Discard changes?" ownsBack>
       <div className="install-ask">
         <div className="logo small-logo" aria-hidden>📝</div>
         <h2>Discard changes?</h2>

@@ -8,6 +8,7 @@ import { DeletePlaceLink } from '../components/DeletePlace';
 import { useFormatPrice, useAppData, useRestaurant } from '../hooks/useAppData';
 import { useSettings } from '../hooks/useSettings';
 import * as api from '../lib/api';
+import { leavePlace } from '../lib/history';
 import { config } from '../lib/config';
 import { cuisineEmoji } from '../lib/cuisine';
 import { directionsUrl, formatDate, formatRating } from '../lib/format';
@@ -146,7 +147,7 @@ export function RestaurantDetail() {
             <Link className="btn secondary block" to={`/restaurant/${r.id}/edit`}>Edit details</Link>
           </div>
         )}
-        <DeletePlaceLink r={r} onDeleted={() => navigate('/', { replace: true })} />
+        <DeletePlaceLink r={r} onDeleted={() => leavePlace(navigate, r.id)} />
       </div>
     </div>
   );

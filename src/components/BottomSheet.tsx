@@ -1,8 +1,13 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useBackCloses } from '../hooks/useBackCloses';
 
-/** Simple slide-up sheet. Swipe down or tap the backdrop to close. */
-export function BottomSheet({ open, onClose, children, label }: { open: boolean; onClose: () => void; children: ReactNode; label: string }) {
+/**
+ * Simple slide-up sheet. Close it with ✕, Back, a swipe down or a tap outside.
+ * Set `ownsBack` when the screen already handles Back for this sheet itself.
+ */
+export function BottomSheet({ open, onClose, children, label, ownsBack = false }: { open: boolean; onClose: () => void; children: ReactNode; label: string; ownsBack?: boolean }) {
+  useBackCloses(open, onClose, !ownsBack);
   const sheet = useRef<HTMLDivElement>(null);
   const startY = useRef<number | null>(null);
 
@@ -42,7 +47,10 @@ export function BottomSheet({ open, onClose, children, label }: { open: boolean;
           if (dy > 90 && sheet.current.scrollTop <= 0) onClose();
         }}
       >
-        <div className="sheet-handle" aria-hidden />
+        <div className="sheet-top">
+          <div className="sheet-handle" aria-hidden />
+          <button type="button" className="sheet-close" aria-label="Close" onClick={onClose}>✕</button>
+        </div>
         {children}
       </div>
     </div>,

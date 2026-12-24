@@ -3,12 +3,16 @@ import { BottomSheet } from './BottomSheet';
 import { MapSwitcher } from './MapSwitcher';
 import { useFilters } from '../hooks/useFilters';
 import { useAppData } from '../hooks/useAppData';
-import { countActive, EMPTY_FILTERS, type Filters } from '../lib/filters';
+import { applyFilters, countActive, EMPTY_FILTERS, type Filters } from '../lib/filters';
 import { PRICE_LABELS, priceLabel } from '../lib/format';
 
-export function FilterBar() {
+/**
+ * Filter chips, plus a "Showing 1 of 9 · Clear filters" line whenever a filter is hiding something.
+ * Pass shown/total if the screen narrows the list in other ways too (search, city…).
+ */
+export function FilterBar({ shown, total }: { shown?: number; total?: number }) {
   const { filters, setFilters } = useFilters();
-  const { restaurants, partner } = useAppData();
+  const { restaurants, partner, userId } = useAppData();
   const { priceBreaks } = useAppData();
   const [open, setOpen] = useState(false);
   const set = (patch: Partial<Filters>) => setFilters({ ...filters, ...patch });
@@ -23,8 +27,13 @@ export function FilterBar() {
         <button className={`chip ${filters.favoritesOnly ? 'on' : ''}`} aria-pressed={filters.favoritesOnly} onClick={() => set({ favoritesOnly: !filters.favoritesOnly })}>❤️ Favorites</button>
         <button className={`chip ${filters.status === 'want_to_try' ? 'on' : ''}`} aria-pressed={filters.status === 'want_to_try'} onClick={() => set({ status: filters.status === 'want_to_try' ? 'all' : 'want_to_try' })}>🔖 Want to try</button>
         <button className={`chip ${filters.minRating === 8 ? 'on' : ''}`} aria-pressed={filters.minRating === 8} onClick={() => set({ minRating: filters.minRating === 8 ? 0 : 8 })}>⭐ 8+</button>
-        {n > 0 && <button className="chip clear" onClick={() => setFilters(EMPTY_FILTERS)}>Clear</button>}
       </div>
+      {n > 0 && restaurants.length > 0 && (
+        <div className="filter-note" role="status">
+          <span>Filtered: showing <b>{shown ?? applyFilters(restaurants, filters, userId).length} of {total ?? restaurants.length}</b></span>
+          <button className="filter-clear" onClick={() => setFilters(EMPTY_FILTERS)}>Clear</button>
+        </div>
+      )}
       <BottomSheet open={open} onClose={() => setOpen(false)} label="Filters">
         <h2>Filters</h2>
         <label className="field">

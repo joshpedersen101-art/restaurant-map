@@ -32,9 +32,13 @@ export function DeletePlaceSheet({ r, open, onClose, onDeleted }: { r: Restauran
     setError(null);
     try {
       await api.deleteRestaurant(r);
-      onClose();
-      onDeleted?.();
-      await refresh();
+      if (onDeleted) {
+        await refresh();
+        onDeleted();
+      } else {
+        onClose();
+        await refresh();
+      }
     } catch (e) {
       setError((e as Error).message);
     } finally {

@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigationType } from 'react-router-dom';
 import { Header } from '../components/Header';
 import { FilterBar } from '../components/FilterBar';
 import { PhotoImg } from '../components/PhotoImg';
@@ -19,19 +19,31 @@ type Sort = 'rating' | 'recent' | 'visits' | 'distance' | 'name';
 type Scope = 'all' | 'city' | 'region' | 'country' | 'cuisine';
 type Who = 'combined' | 'me' | 'partner';
 
+interface View { mode: 'rankings' | 'all' | 'torate'; query: string; sort: Sort; scope: Scope; scopeValue: string; who: Who }
+const DEFAULT_VIEW: View = { mode: 'rankings', query: '', sort: 'rating', scope: 'all', scopeValue: '', who: 'combined' };
+// How you left Rankings, so Back from a place brings back the same tab, search and sort.
+let lastView: { mapId: string | null; view: View } | null = null;
+
 export function ListPage() {
-  const { restaurants, userId, partner, members, nameOf } = useAppData();
+  const { map, restaurants, userId, partner, members, nameOf } = useAppData();
+  const cameBack = useNavigationType() === 'POP';
+  const [start] = useState<View>(() => (cameBack && lastView && lastView.mapId === (map?.id ?? null) ? lastView.view : DEFAULT_VIEW));
   const { filters } = useFilters();
   const { position } = useGeolocation();
   const { units } = useSettings();
   const formatPrice = useFormatPrice();
-  const [mode, setMode] = useState<'rankings' | 'all' | 'torate'>(() => (location.hash.includes('torate') ? 'torate' : 'rankings'));
-  const [query, setQuery] = useState('');
-  const [sort, setSort] = useState<Sort>('rating');
-  const [scope, setScope] = useState<Scope>('all');
-  const [scopeValue, setScopeValue] = useState('');
-  const [who, setWho] = useState<Who>('combined');
+  const [mode, setMode] = useState(start.mode);
+  const [query, setQuery] = useState(start.query);
+  const [sort, setSort] = useState<Sort>(start.sort);
+  const [scope, setScope] = useState<Scope>(start.scope);
+  const [scopeValue, setScopeValue] = useState(start.scopeValue);
+  const [who, setWho] = useState<Who>(start.who);
+  const mapId = map?.id ?? null;
+  useEffect(() => {
+    lastView = { mapId, view: { mode, query, sort, scope, scopeValue, who } };
+  }, [mapId, mode, query, sort, scope, scopeValue, who]);
   const [deleting, setDeleting] = useState<Restaurant | null>(null);
+  const [askDelete, setAskDelete] = useState(false);
 
   const scoreOf = (r: Restaurant): number | null =>
     who === 'combined' ? r.combinedRating : who === 'me' ? (userId ? r.ratingByUser[userId] ?? null : null) : partner ? r.ratingByUser[partner.id] ?? null : null;
@@ -41,8 +53,9 @@ export function ListPage() {
     return [...new Set(restaurants.map((r) => r[scope]).filter(Boolean) as string[])].sort();
   }, [restaurants, scope]);
 
-  const list = useMemo(() => {
-    let xs = applyFilters(restaurants, filters, userId);
+  // Everything on this tab (after search and city), before the filter chips hide any.
+  const all = useMemo(() => {
+    let xs = restaurants;
     const q = query.trim().toLowerCase();
     if (q) xs = xs.filter((r) => [r.name, r.city, r.cuisine, r.address, r.notes, ...r.tags, ...r.ratings.map((x) => x.notes ?? '')].some((s) => s?.toLowerCase().includes(q)));
     if (mode === 'rankings') {
@@ -59,7 +72,8 @@ export function ListPage() {
     };
     return [...xs].sort(cmp[sort]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [restaurants, filters, userId, query, mode, sort, scope, scopeValue, who, position, partner]);
+  }, [restaurants, userId, query, mode, sort, scope, scopeValue, who, position, partner]);
+  const list = useMemo(() => applyFilters(all, filters, userId), [all, filters, userId]);
 
   const toRate = useMemo(() => placesToRate(restaurants, members, userId), [restaurants, members, userId]);
   const raters = [...new Set(toRate.map((x) => nameOf(x.theirs.user_id)))].join(' & ');
@@ -108,7 +122,7 @@ export function ListPage() {
           <span aria-hidden>🔍</span>
           <input type="search" placeholder="Search our places, notes, tags…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search saved places" />
         </div>
-        <FilterBar />
+        <FilterBar shown={list.length} total={all.length} />
 
         {mode === 'rankings' ? (
           <div className="row gap wrap controls">
@@ -151,7 +165,7 @@ export function ListPage() {
         <ol className="list">
           {list.map((r, i) => (
             <li key={r.id}>
-              <HoldableLink to={`/restaurant/${r.id}`} className="list-item" onHold={canDeletePlace(r, userId) ? () => setDeleting(r) : undefined}>
+              <HoldableLink to={`/restaurant/${r.id}`} className="list-item" onHold={canDeletePlace(r, userId) ? () => { setDeleting(r); setAskDelete(true); } : undefined}>
                 {mode === 'rankings' && <span className={`rank rank-${i + 1}`}>#{i + 1}</span>}
                 {r.photos[0] ? <PhotoImg photo={r.photos[0]} className="list-thumb" /> : <span className="list-thumb emoji" aria-hidden>{cuisineEmoji(r.cuisine)}</span>}
                 <div className="list-main">
@@ -169,7 +183,7 @@ export function ListPage() {
           ))}
         </ol>
         {list.some((r) => canDeletePlace(r, userId)) && <p className="muted small hold-tip">Added the wrong place? Hold it down to delete it.</p>}
-        <DeletePlaceSheet r={deleting} open={!!deleting} onClose={() => setDeleting(null)} />
+        <DeletePlaceSheet r={deleting} open={askDelete} onClose={() => setAskDelete(false)} />
         </>)}
       </div>
     </div>

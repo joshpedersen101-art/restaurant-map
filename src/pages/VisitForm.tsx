@@ -6,6 +6,7 @@ import { emptyVisit, VisitFields, visitSnapshot, type VisitState } from '../comp
 import { useAppData, useRestaurant } from '../hooks/useAppData';
 import * as api from '../lib/api';
 import { formatDate } from '../lib/format';
+import { finishTo } from '../lib/history';
 import { UnsavedChangesPrompt } from '../components/UnsavedChangesPrompt';
 import type { Visit } from '../types';
 
@@ -102,7 +103,7 @@ export function VisitForm() {
       if (r.status === 'want_to_try' && !r.linkedFrom) await api.updateRestaurant(rid, { status: 'visited' });
       await refresh();
       leaving.current = true;
-      navigate(`/restaurant/${rid}`, { replace: true });
+      finishTo(navigate, `/restaurant/${rid}`, `/restaurant/${r.id}`);
     } catch (err) {
       setError((err as Error).message);
       setSaving(false);
@@ -114,7 +115,7 @@ export function VisitForm() {
     await api.deleteVisit(visitId);
     await refresh();
     leaving.current = true;
-    navigate(`/restaurant/${r.id}`, { replace: true });
+    finishTo(navigate, `/restaurant/${r.id}`);
   };
 
   const title = joining && existing ? `Visit · ${formatDate(existing.visit_date)}` : visitId ? 'Edit visit' : `Visit · ${r.name}`;
@@ -122,7 +123,7 @@ export function VisitForm() {
   return (
     <div className="page">
       <Header title={title} />
-      <UnsavedChangesPrompt when={dirty} what="visit" />
+      <UnsavedChangesPrompt when={dirty} what="visit" leaving={leaving} />
       <form className="content form" onSubmit={save}>
         {joining && existing && (
           <div className="join-banner">

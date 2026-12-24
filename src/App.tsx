@@ -1,4 +1,4 @@
-import { createHashRouter, Navigate, Route, RouterProvider, Routes, useLocation } from 'react-router-dom';
+import { createHashRouter, Navigate, Route, RouterProvider, Routes, ScrollRestoration, useLocation } from 'react-router-dom';
 import { APIProvider } from '@vis.gl/react-google-maps';
 import { config, missingConfig } from './lib/config';
 import { AppDataProvider, useAppData } from './hooks/useAppData';
@@ -18,7 +18,8 @@ import { LoginPage, NewPasswordPage } from './pages/LoginPage';
 import { OnboardingPage } from './pages/OnboardingPage';
 import { SetupPage } from './pages/SetupPage';
 import * as api from './lib/api';
-import { useEffect, useState } from 'react';
+import { recordPath } from './lib/history';
+import { useEffect, useLayoutEffect, useState } from 'react';
 
 // One catch-all route; <Gate> decides what to show. (A "data router" is needed for the
 // "Discard changes?" prompt, which pauses navigation until you answer.)
@@ -53,6 +54,7 @@ function Splash() {
 function Gate() {
   const { session, authLoading, map, mapLoading, recovering, endRecovery } = useAppData();
   const location = useLocation();
+  useLayoutEffect(() => recordPath(location.pathname), [location]);
   const joinCode = location.pathname.match(/^\/join\/([A-Za-z0-9]+)/)?.[1];
 
   if (authLoading) return <Splash />;
@@ -79,6 +81,8 @@ function Gate() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       {showTabs && <TabBar />}
+      {/* New screens open at the top; going back returns to where you had scrolled. */}
+      <ScrollRestoration />
     </div>
   );
 }

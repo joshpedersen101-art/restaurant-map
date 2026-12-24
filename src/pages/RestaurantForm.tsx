@@ -9,6 +9,7 @@ import { useAppData, useRestaurant } from '../hooks/useAppData';
 import * as api from '../lib/api';
 import { CUISINES } from '../lib/config';
 import { formatPriceHint, levelForPrice, PRICE_LABELS, priceLabel } from '../lib/format';
+import { finishTo } from '../lib/history';
 import { reverseGeocode } from '../lib/places';
 import type { PlaceDraft, RestaurantDraft, Status } from '../types';
 
@@ -141,7 +142,7 @@ export function RestaurantForm() {
         }
         await refresh();
         leaving.current = true;
-        navigate(`/restaurant/${id}`, { replace: true });
+        finishTo(navigate, `/restaurant/${id}`);
       } else {
         if (payload.google_place_id) {
           // Already here (maybe from a partner map shown on this combined map)? Open it instead of adding it twice.
@@ -176,7 +177,7 @@ export function RestaurantForm() {
   return (
     <div className="page">
       <Header title={isEdit ? 'Edit restaurant' : 'Add restaurant'} />
-      <UnsavedChangesPrompt when={dirty} what={isEdit ? 'changes' : 'new restaurant'} />
+      <UnsavedChangesPrompt when={dirty} what={isEdit ? 'changes' : 'new restaurant'} leaving={leaving} />
       <form className="content form" onSubmit={save}>
         <div className="segmented" role="radiogroup" aria-label="Status">
           <button type="button" role="radio" aria-checked={status === 'visited'} className={status === 'visited' ? 'on' : ''} onClick={() => setStatus('visited')}>🍽️ Been here</button>

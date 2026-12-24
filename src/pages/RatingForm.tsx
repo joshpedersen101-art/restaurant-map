@@ -8,6 +8,7 @@ import { UnsavedChangesPrompt } from '../components/UnsavedChangesPrompt';
 import { useAppData, useRestaurant } from '../hooks/useAppData';
 import * as api from '../lib/api';
 import { formatDate } from '../lib/format';
+import { finishTo } from '../lib/history';
 
 /** Edit a rating that isn't part of a visit: score, stars, notes and photos. */
 export function RatingForm() {
@@ -50,7 +51,7 @@ export function RatingForm() {
   const done = async () => {
     await refresh();
     leaving.current = true;
-    navigate(`/restaurant/${r.id}`, { replace: true });
+    finishTo(navigate, `/restaurant/${r.id}`);
   };
 
   const save = async (e: React.FormEvent) => {
@@ -77,7 +78,7 @@ export function RatingForm() {
   return (
     <div className="page">
       <Header title={`${isMe ? 'Your' : `${nameOf(rating.user_id)}'s`} rating`} />
-      <UnsavedChangesPrompt when={dirty} what="rating" />
+      <UnsavedChangesPrompt when={dirty} what="rating" leaving={leaving} />
       <form className="content form" onSubmit={save}>
         <p className="muted small">⭐ {r.name} · {formatDate(rating.date)} · not a visit</p>
         {draft && (

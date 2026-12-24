@@ -160,7 +160,9 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 }
 .map-top .chip { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); }
 .chip.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-.chip.clear { color: var(--accent); }
+.filter-note { display: inline-flex; align-items: center; gap: 4px; margin: 0 2px 8px; padding-left: 14px; border-radius: 999px; background: var(--accent-soft); font-size: 0.9rem; }
+.map-top .filter-note { box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); }
+.filter-clear { min-height: 44px; padding: 0 14px 0 10px; border: none; background: none; color: var(--text); font-weight: 700; text-decoration: underline; cursor: pointer; }
 
 .toast { background: var(--surface); border-radius: 12px; padding: 10px 14px; box-shadow: var(--shadow); font-size: 0.9rem; margin-top: 4px; }
 .toast.error { color: var(--danger); }
@@ -199,10 +201,13 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .sheet-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.3); display: flex; align-items: flex-end; animation: fade 0.15s; }
 .sheet {
   width: 100%; max-width: 680px; margin: 0 auto; max-height: 85vh; overflow-y: auto; background: var(--surface);
-  border-radius: 22px 22px 0 0; padding: 8px 18px calc(18px + var(--safe-bottom)); animation: slide 0.22s ease-out;
+  border-radius: 22px 22px 0 0; padding: 0 18px calc(18px + var(--safe-bottom)); animation: slide 0.22s ease-out;
   transition: transform 0.1s;
 }
-.sheet-handle { width: 40px; height: 5px; border-radius: 3px; background: var(--border); margin: 4px auto 12px; }
+.sheet-top { position: sticky; top: 0; z-index: 3; height: 48px; margin: 0 -18px; background: var(--surface); }
+.sheet-handle { position: absolute; top: 10px; left: 50%; width: 40px; height: 5px; margin-left: -20px; border-radius: 3px; background: var(--border); }
+.sheet-close { position: absolute; top: 4px; right: 10px; width: 44px; height: 44px; border: none; border-radius: 50%; background: none; color: var(--muted); font-size: 1.1rem; font-weight: 700; cursor: pointer; }
+.sheet-close:active { background: var(--surface-2); }
 @keyframes slide { from { transform: translateY(100%); } }
 @keyframes fade { from { opacity: 0; } }
 .menu { display: flex; flex-direction: column; gap: 8px; }
